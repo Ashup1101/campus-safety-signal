@@ -1,12 +1,7 @@
 import { useState } from "react";
 import { Linking, Pressable, Text, TextInput, View } from "react-native";
-import { apiSend } from "../client";
+import { apiSend, useCampus } from "../client";
 
-const RESOURCES = [
-  { label: "IU Notify alerts and the Guardian app", url: "https://protect.iu.edu/emergency-continuity/emergency-alerts/guardian-app.html" },
-  { label: "IU Bloomington emergency contacts and night escort", url: "https://protect.iu.edu/emergency-continuity/emergency-contacts/iub.html" },
-  { label: "IU's live alert page", url: "https://emergency.iu.edu/rave/index.html" },
-];
 
 interface Answer {
   answer: string;
@@ -61,7 +56,7 @@ export function Resources() {
   return (
     <View>
       <Text className="mb-2 text-sm font-semibold text-foreground dark:text-foreground-dark">In an emergency, call 911.</Text>
-      {RESOURCES.map((r) => (
+      {useCampus().resources.map((r) => (
         <Pressable key={r.url} accessibilityRole="link" onPress={() => Linking.openURL(r.url)} className="min-h-11 justify-center">
           <Text className="underline text-foreground dark:text-foreground-dark">{r.label}</Text>
         </Pressable>

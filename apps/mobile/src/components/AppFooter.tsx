@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Linking, Pressable, Text, View } from "react-native";
-import { SERVER } from "../client";
+import { SERVER, useCampus } from "../client";
 
 const WEB = process.env.EXPO_PUBLIC_DEMO_WEB ?? "http://localhost:3100";
 
@@ -16,7 +16,7 @@ export function AppFooter() {
   return (
     <View className="flex-row flex-wrap gap-x-3 bg-background px-4 py-2 dark:bg-background-dark">
       <Text className="text-xs text-muted-foreground dark:text-muted-foreground-dark">
-        Not an official IU service. Data updated {updated ? new Date(updated).toLocaleDateString() : "unknown"}.
+        Not an official {useCampus().institution} service. Data updated {updated ? new Date(updated).toLocaleDateString() : "unknown"}.
       </Text>
       {(
         [

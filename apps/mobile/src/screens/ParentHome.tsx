@@ -9,7 +9,7 @@ import { CommunityNotes } from "../components/CommunityNotes";
 import { Survey } from "../components/Survey";
 import { CheckInCard, type Reassure } from "../components/CheckInCard";
 import { Inbox, type MailboxMessage } from "../components/Inbox";
-import { api, apiSend, useSocket, type Session } from "../client";
+import { api, apiSend, useSocket, type Session, useCampus } from "../client";
 import {
   checkInText,
   clockTime,
@@ -46,6 +46,7 @@ export function ParentHome({
   onLeave: () => void;
   onSettings: () => void;
 }) {
+  const campus = useCampus();
   const dark = useColorScheme() === "dark";
   const tone = dark ? "dark" : "light";
   const muted = dark ? "#c9bba9" : "#5c4f4a";
@@ -154,7 +155,7 @@ export function ParentHome({
         <View>
           <Text className={ui.title}>{session.account.name}</Text>
           <Text className="text-xs text-muted-foreground dark:text-muted-foreground-dark">
-            Parent · {connected ? "connected" : "connecting…"} · Not an official IU service
+            Parent · {connected ? "connected" : "connecting…"} · Not an official {campus.institution} service
           </Text>
         </View>
         <View className="flex-row">
@@ -223,7 +224,7 @@ export function ParentHome({
         </Text>
         {threads.length === 0 ? (
           <Text className="text-sm text-muted-foreground dark:text-muted-foreground-dark">
-            No alerts. Official IU alerts appear here the moment they are sent.
+            No alerts. Official {campus.institution} alerts appear here the moment they are sent.
           </Text>
         ) : (
           threads.map((thread) => (

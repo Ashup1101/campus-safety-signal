@@ -448,7 +448,7 @@ export function StudentHome({
         </Text>
         {alerts.length === 0 ? (
           <Text className="text-sm text-muted-foreground dark:text-muted-foreground-dark">
-            No alerts. Official IU alerts appear here the moment they are sent.
+            No alerts. Official {campus.institution} alerts appear here the moment they are sent.
           </Text>
         ) : (
           threads.map((thread) => (
@@ -471,7 +471,7 @@ export function StudentHome({
           ))
         )}
         <Text className="mt-6 text-center text-xs text-muted-foreground dark:text-muted-foreground-dark">
-          Not an official IU service. Built from public data.
+          Not an official {campus.institution} service. Built from public data.
         </Text>
       </ScrollView>
     </SafeAreaView>
