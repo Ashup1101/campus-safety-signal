@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConsoleTabs } from "@/components/console-tabs";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { api, campusNames, color, tokens, useDark, useSocket, type Session } from "@/lib/client";
+import { api, color, tokens, useCampus, useDark, useSocket, type Session } from "@/lib/client";
 import { clockTime, type Clock, type Tone } from "@/shared/api";
 
 interface LatencyRow {
@@ -313,11 +313,7 @@ export function ConsoleView({ session }: { session: Session }) {
   const [watcher, setWatcher] = useState<Watcher | null>(null);
   const [clock, setClock] = useState<Clock | null>(null);
   const [sent, setSent] = useState<string | null>(null);
-  const [title, setTitle] = useState("IUPD demo console");
-
-  useEffect(() => {
-    campusNames().then((found) => found && setTitle(found.console_title));
-  }, []);
+  const title = useCampus().console_title;
 
   const refresh = useCallback(() => {
     if (token) api<LatencyRow[]>("/api/latency", token).then(setRows);
