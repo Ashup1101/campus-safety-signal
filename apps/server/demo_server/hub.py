@@ -100,6 +100,7 @@ class Hub:
         self.clock = clock
         self._segments = segment_names
         self.push: Any = None  # PushChannel when PUSH_MODE=expo: runs after the socket relay
+        self.institution = "IU"  # the campus config's institution: words in push titles
         self._peers: dict[str, set[Peer]] = defaultdict(set)
         self._accounts: dict[str, Account] = {}
         self._sharing: dict[str, str] = {}
@@ -616,7 +617,8 @@ class Hub:
                 for a in self.store.accounts()
                 if a.role in ("student", "parent") and (a.is_test or not alert.test_only)
             ]
-            title = "IU all-clear" if closed else "Official IU alert"
+            who = self.institution
+            title = f"{who} all-clear" if closed else f"Official {who} alert"
             await asyncio.to_thread(
                 self.push.deliver,
                 f"push:alert:{alert_id}",

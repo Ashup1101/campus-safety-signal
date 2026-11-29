@@ -154,6 +154,7 @@ def create_app(
     campus_config = campus.load(settings.campus_config)  # an invalid file stops start-up here
     calendar = events.Calendar.from_file(campus_config.timezone, campus_config.event_nights)
     hub = Hub(store, Clock(nights=calendar.nights, calendar=calendar), names)
+    hub.institution = campus_config.institution or campus_config.short_name
     if settings.push_mode == "expo":  # closed apps hear alerts too; off by default
         sender = push.ExpoPushSender(os.environ.get("EXPO_ACCESS_TOKEN") or None)
         hub.push = push.PushChannel(store, sender, lambda: datetime.now(UTC))
