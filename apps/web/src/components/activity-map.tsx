@@ -4,6 +4,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { layers, namedFlavor } from "@protomaps/basemaps";
 import type { ExpressionSpecification, GeoJSONSource, Map as MapLibre, StyleSpecification } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
+import { IU, mapBounds, mapCenter } from "@/lib/campus";
 import { SERVER, color, tokens } from "@/lib/client";
 import {
   levelFor,
@@ -15,8 +16,9 @@ import {
   type Zone,
 } from "@/shared/api";
 
-export const CENTER: [number, number] = [-86.5245, 39.1678];
-export const BOUNDS: [number, number, number, number] = [-86.548, 39.15, -86.495, 39.188];
+// IU's view until the campus answers (lib/campus.ts holds every campus's values).
+export const CENTER: [number, number] = mapCenter(IU);
+export const BOUNDS: [number, number, number, number] = mapBounds(IU);
 
 // The basemap steps back into the palette (cream paper by day, warm ink at night) so the activity
 // lines carry the color, like a Strava heat map over a quiet map.

@@ -79,3 +79,12 @@ test("campus look: IU first, a campus's own colors, nothing unsafe", async () =>
   assert.deepEqual(hostile.theme, IU.theme);
   assert.deepEqual(hostile.resources, IU.resources);
 });
+
+test("campus map: MapLibre order, IU unchanged", async () => {
+  const { IU, mapBounds, mapCenter } = await import("./campus.ts");
+  assert.deepEqual(mapCenter(IU), [-86.5245, 39.1678]);
+  assert.deepEqual(mapBounds(IU), [-86.548, 39.15, -86.495, 39.188]);
+  const esu = { ...IU, map: { ...IU.map, center: [41.5, -90.5], view: [[41.45, -90.6], [41.55, -90.4]] } };
+  assert.deepEqual(mapCenter(esu), [-90.5, 41.5]);
+  assert.deepEqual(mapBounds(esu), [-90.6, 41.45, -90.4, 41.55]);
+});

@@ -84,3 +84,14 @@ export function themeCss(theme: Campus["theme"]): string {
     `@media (prefers-color-scheme: dark){:root{--primary:${theme.primary_dark};--ring:${theme.primary_dark};}}`
   );
 }
+
+/** Where the map opens, in MapLibre's [lon, lat] order. */
+export function mapCenter(campus: Campus): [number, number] {
+  return [campus.map.center[1], campus.map.center[0]];
+}
+
+/** The map's limits, in MapLibre's [west, south, east, north] order. */
+export function mapBounds(campus: Campus): [number, number, number, number] {
+  const [[south, west], [north, east]] = campus.map.view;
+  return [west, south, east, north];
+}
