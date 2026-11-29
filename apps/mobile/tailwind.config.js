@@ -12,7 +12,13 @@ module.exports = {
         card: { DEFAULT: "#fbf8f1", dark: "#251b1d" },
         muted: { DEFAULT: "#ece4d4", dark: "#2f2427", foreground: "#5c4f4a", "foreground-dark": "#c9bba9" },
         border: { DEFAULT: "#ddd2bf", dark: "#3d2f32" },
-        primary: { DEFAULT: "#9b1c31", dark: "#e8667a", foreground: "#f5efe3", "foreground-dark": "#1c1416" },
+        // The campus brand color (CSS variables: IU's in global.css, a campus's set in App.tsx).
+        primary: {
+          DEFAULT: "var(--color-primary)",
+          dark: "var(--color-primary-dark)",
+          foreground: "#f5efe3",
+          "foreground-dark": "#1c1416",
+        },
       },
       borderRadius: { xl: "1.25rem" },
     },

@@ -1,11 +1,13 @@
 import { Text, View } from "react-native";
+import { brandColor } from "../campus";
+import { useCampus } from "../client";
 import Svg, { Defs, Pattern, Rect } from "react-native-svg";
 import type { Tonight } from "../shared/api";
 import tokens from "../shared/tokens.json";
 
 // Game day: crimson and cream stripes mark anything live (hard stops, no blend), same as the web.
 export function Stripe({ dark, height = 6 }: { dark: boolean; height?: number }) {
-  const crimson = dark ? tokens.brand.crimson.dark : tokens.brand.crimson.light;
+  const crimson = brandColor(useCampus().theme, dark);
   const cream = tokens.brand.surface.light;
   return (
     <Svg width="100%" height={height} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">

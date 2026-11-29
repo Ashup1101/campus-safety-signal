@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { Pressable, Text, TextInput, View, useColorScheme } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AUTH_MODE, chooseRole, emailLink, serverState, tokenFromLink } from "../auth";
-import { campusNames, login, requestLink, signInWithLink, signUp, type Session } from "../client";
+import { brandColor } from "../campus";
+import { login, requestLink, signInWithLink, signUp, useCampus, type Session } from "../client";
 
 // Test accounts on the local demo server, behind the "Demo accounts" button only.
 const DEMO = [
@@ -110,7 +111,8 @@ function EmailSignIn({ onSession }: { onSession: (session: Session) => void }) {
 
 export function Login({ onSession }: { onSession: (session: Session) => void }) {
   const dark = useColorScheme() === "dark";
-  const primary = dark ? "#e8667a" : "#9b1c31";
+  const campus = useCampus();
+  const primary = brandColor(campus.theme, dark);
   const [mode, setMode] = useState<Mode>("signin");
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
@@ -119,11 +121,6 @@ export function Login({ onSession }: { onSession: (session: Session) => void }) 
   const [note, setNote] = useState<string | null>(null);
   const offline = () => setNote("The demo server is not running. Start it with `make demo`.");
   const sent = "We sent a sign-in link to your mailbox. Paste it below.";
-  const [campus, setCampus] = useState({ short_name: "IU Bloomington", institution: "IU" });
-
-  useEffect(() => {
-    campusNames().then((found) => found && setCampus(found));
-  }, []);
 
   return (
     <SafeAreaView className="flex-1 justify-center bg-background px-6 dark:bg-background-dark">

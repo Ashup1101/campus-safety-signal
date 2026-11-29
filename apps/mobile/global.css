@@ -1,3 +1,9 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* IU's brand color until the campus answers (App.tsx sets the campus's own with vars()). */
+:root {
+  --color-primary: #9b1c31;
+  --color-primary-dark: #e8667a;
+}
