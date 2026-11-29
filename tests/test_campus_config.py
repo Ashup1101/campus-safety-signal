@@ -1,0 +1,110 @@
+"""The campus config: one file describes a campus and its official alert sources."""
+
+from pathlib import Path
+from typing import Any
+
+import pytest
+import yaml
+
+from campus_safety.official import campus
+from campus_safety.official import rave as rave_module
+
+VALID: dict[str, Any] = {
+    "id": "esu",
+    "name": "Example State University",
+    "short_name": "ESU",
+    "timezone": "America/Chicago",
+    "alert_sources": [
+        {
+            "name": "esu_feed",
+            "kind": "cap_rss",
+            "params": {"url": "https://alerts.example.edu/cap.xml", "interval_seconds": 45},
+        },
+        {
+            "name": "esu_hook",
+            "kind": "webhook",
+            "test_only": True,
+            "all_clear_words": ["All Clear"],
+            "params": {"secret_env": "ESU_HOOK_SECRET", "old_secret_env": "ESU_HOOK_OLD"},
+        },
+    ],
+}
+
+
+def write(tmp_path: Path, data: dict[str, Any]) -> Path:
+    path = tmp_path / "campus.yaml"
+    path.write_text(yaml.safe_dump(data))
+    return path
+
+
+def with_source(**changes: Any) -> dict[str, Any]:
+    source = {**VALID["alert_sources"][0], **changes}
+    return {**VALID, "alert_sources": [source]}
+
+
+def test_valid_config_loads_typed(tmp_path: Path) -> None:
+    config = campus.load(write(tmp_path, VALID))
+    assert (config.id, config.name, config.short_name) == ("esu", "Example State University", "ESU")
+    assert str(config.timezone) == "America/Chicago"
+    feed, hook = config.alert_sources
+    assert (feed.name, feed.kind, feed.enabled) == ("esu_feed", "cap_rss", True)
+    assert not feed.test_only
+    assert feed.all_clear_words == ("Cancel",)  # per-kind default
+    assert feed.params["interval_seconds"] == 45
+    assert hook.test_only and hook.all_clear_words == ("All Clear",)
+    assert hook.secret_envs() == ("ESU_HOOK_SECRET", "ESU_HOOK_OLD")
+    assert config.source("esu_hook") is hook and config.source("nope") is None
+
+
+def test_iu_config_describes_rave() -> None:
+    config = campus.load()
+    assert config.short_name == "IU Bloomington"
+    (rave,) = config.alert_sources
+    assert (rave.name, rave.kind, rave.enabled) == ("iu_rave_feed", "web_page", True)
+    assert rave.params == {"url": rave_module.URL, "campus": "IU Bloomington"}
+    assert rave.all_clear_words == ("Normal",)
+
+
+@pytest.mark.parametrize(
+    ("data", "field"),
+    [
+        ({k: v for k, v in VALID.items() if k != "name"}, "name"),
+        ({**VALID, "timezone": "Mars/Base"}, "timezone"),
+        ({**VALID, "colour": "red"}, "colour"),
+        (with_source(kind="carrier_pigeon"), "alert_sources[0].kind"),
+        (with_source(kind="drill"), "alert_sources[0].kind"),
+        (with_source(params={"url": "https://a.example.edu", "speed": 1}), "params.speed"),
+        (with_source(params={}), "params.url"),
+        (with_source(params={"url": "ftp://a.example.edu"}), "params.url"),
+        (with_source(params={"url": "https://a.example.edu", "interval_seconds": 5}), "interval"),
+        (with_source(enabled="yes"), "alert_sources[0].enabled"),
+        (with_source(all_clear_words="Cancel"), "all_clear_words"),
+        ({**VALID, "alert_sources": [VALID["alert_sources"][0]] * 2}, "alert_sources[1].name"),
+    ],
+)
+def test_invalid_config_names_the_field(tmp_path: Path, data: dict[str, Any], field: str) -> None:
+    with pytest.raises(campus.CampusConfigError, match=field.replace("[", r"\[")):
+        campus.load(write(tmp_path, data))
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"secret": "s3cr3t-value"},  # the value itself instead of its env name
+        {"secret_env": "s3cr3t-value"},  # not an env name
+    ],
+)
+def test_secret_values_are_refused(tmp_path: Path, params: dict[str, str]) -> None:
+    data = {**VALID, "alert_sources": [{"name": "hook", "kind": "webhook", "params": params}]}
+    with pytest.raises(campus.CampusConfigError, match=r"secret") as caught:
+        campus.load(write(tmp_path, data))
+    assert "s3cr3t-value" not in str(caught.value)  # errors never echo a secret
+
+
+def test_missing_file_and_bad_yaml(tmp_path: Path) -> None:
+    with pytest.raises(campus.CampusConfigError, match="not found"):
+        campus.load(tmp_path / "missing.yaml")
+    bad = tmp_path / "bad.yaml"
+    bad.write_text("- just\n- a list\n")
+    with pytest.raises(campus.CampusConfigError, match="mapping"):
+        campus.load(bad)

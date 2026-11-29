@@ -1,0 +1,14 @@
+# The campus this deployment serves and its official alert sources (one campus per deployment).
+# Secrets are never written here: give the name of an environment variable (*_env) instead.
+# Check with: uv run alerts sources check
+id: iu_bloomington
+name: Indiana University Bloomington
+short_name: IU Bloomington
+timezone: America/Indiana/Indianapolis
+alert_sources:
+  # IU Notify alerts, as IU publishes them on its public alert page (all IU campuses on one page).
+  - name: iu_rave_feed
+    kind: web_page
+    params:
+      url: https://emergency.iu.edu/rave/index.html
+      campus: IU Bloomington
