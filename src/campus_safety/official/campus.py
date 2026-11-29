@@ -190,14 +190,18 @@ class CampusConfig:
     event_nights: Path = EVENTS  # this campus's event-night calendar (configs/events.yaml format)
     resources: tuple[tuple[str, str], ...] = IU_RESOURCES  # help links: (label, https URL)
 
-    def public(self) -> dict[str, str]:
-        """What the apps may show: names only."""
+    def public(self) -> dict[str, object]:
+        """What the apps may show (public, before sign-in): names, look, map area and help links.
+        Never source details, secrets or their variable names."""
         return {
             "id": self.id,
             "name": self.name,
             "short_name": self.short_name,
             "institution": self.institution or self.short_name,
             "console_title": self.console_title or f"{self.short_name} demo console",
+            "theme": self.theme.public(),
+            "map": self.map.public(),
+            "resources": [{"label": label, "url": url} for label, url in self.resources],
         }
 
     def source(self, name: str) -> SourceConfig | None:
