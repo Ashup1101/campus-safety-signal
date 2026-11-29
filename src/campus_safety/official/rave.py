@@ -131,18 +131,22 @@ class Health:
 
 
 class RaveFeedSource:
-    name = SOURCE
     kind: SourceKind = "web_page"
 
     def __init__(
         self,
         campus: str = BLOOMINGTON,
         lake: Lake | None = None,
+        *,
+        name: str = SOURCE,
+        url: str = URL,
+        interval_seconds: float = INTERVAL_SECONDS,
         get: Get | None = None,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
-        self.campus = campus
+        self.name, self.url, self.campus = name, url, campus
+        self._interval = interval_seconds
         self._lake = lake
         self._get = get
         self._sleep = sleep
@@ -157,12 +161,14 @@ class RaveFeedSource:
 
     def interval(self) -> float:
         high = events.high_alert(self._now())
-        return HIGH_ALERT_INTERVAL_SECONDS if high else INTERVAL_SECONDS
+        return min(HIGH_ALERT_INTERVAL_SECONDS, self._interval) if high else self._interval
 
     async def poll(self) -> list[OfficialAlert]:
         """One poll: new alerts for this campus, oldest first (none on the first poll)."""
         get = self._get or fetch.polite_get
-        page = await asyncio.to_thread(get, URL, etag=self._etag, last_modified=self._last_modified)
+        page = await asyncio.to_thread(
+            get, self.url, etag=self._etag, last_modified=self._last_modified
+        )
         self._etag, self._last_modified = page.etag, page.last_modified
         checked = self._now()
         self.health.last_checked, self.health.last_status = checked, page.status
@@ -180,9 +186,9 @@ class RaveFeedSource:
         if new and self._lake is not None:
             bronze.write(
                 self._lake,
-                source=SOURCE,
+                source=self.name,
                 body=page.body,
-                url=URL,
+                url=self.url,
                 fetched_at=page.fetched_at,
                 http_status=page.status,
                 run_id=bronze.new_run_id(),
@@ -193,14 +199,14 @@ class RaveFeedSource:
         relay = sorted((a for a in new if a.campus == self.campus), key=lambda a: a.sent_at)
         return [
             OfficialAlert(
-                source=SOURCE,
+                source=self.name,
                 kind=self.kind,
                 text=alert.text,
                 verification="official",
                 official_at=alert.sent_at,
                 status=alert.status,
                 external_id=alert.key[2],
-                link=URL,
+                link=self.url,
             )
             for alert in relay
         ]
@@ -212,5 +218,5 @@ class RaveFeedSource:
                     yield alert
             except (fetch.FetchError, FeedLayoutError) as e:
                 self.record_error(e)
-                log.warning("%s poll failed: %s", SOURCE, type(e).__name__)
+                log.warning("%s poll failed: %s", self.name, type(e).__name__)
             await self._sleep(self.interval())

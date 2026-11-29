@@ -155,3 +155,15 @@ def test_watcher_health_records_checks_changes_and_errors() -> None:
     assert source.health.as_dict()["last_changed"] == "2026-11-25T06:02:00+00:00"
     source.record_error(fetch.FetchError("down"))
     assert source.health.as_dict()["last_error"] == "FetchError"
+
+
+def test_poller_uses_configured_campus_name_and_url() -> None:
+    web = FakeFeed()
+    source = rave.RaveFeedSource(
+        campus="IU East", name="iue_rave", url="https://alerts.example.edu/rave", get=web.get
+    )
+    asyncio.run(source.poll())
+    asyncio.run(source.poll())
+    (alert,) = asyncio.run(source.poll())
+    assert (alert.source, alert.link) == ("iue_rave", "https://alerts.example.edu/rave")
+    assert alert.text == ELSEWHERE[2]
