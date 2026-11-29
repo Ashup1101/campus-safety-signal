@@ -19,6 +19,7 @@ from campus_safety import events, fetch
 from campus_safety.lake import bronze
 from campus_safety.lake.storage import Lake
 from campus_safety.official.alerts import OfficialAlert, SourceKind
+from campus_safety.official.common import Health, LayoutError
 
 URL = "https://emergency.iu.edu/rave/index.html"
 SOURCE = "iu_rave_feed"
@@ -31,7 +32,7 @@ _SENT = "%b %d, %Y %I:%M %p"
 log = logging.getLogger(__name__)
 
 
-class FeedLayoutError(ValueError):
+class FeedLayoutError(LayoutError):
     """The page no longer has the table we know; never guess at a changed layout."""
 
 
@@ -106,28 +107,6 @@ def parse_feed(html: str) -> list[RaveAlert]:
 
 
 Get = Callable[..., fetch.Page]
-
-
-@dataclass
-class Health:
-    """What the console shows about the watcher: when it last checked, the HTTP status, when the
-    feed last had something new, and the last error kind (never page text)."""
-
-    last_checked: datetime | None = None
-    last_status: int | None = None
-    last_changed: datetime | None = None
-    last_error: str | None = None
-
-    def as_dict(self) -> dict[str, object]:
-        def stamp(at: datetime | None) -> str | None:
-            return at.isoformat() if at else None
-
-        return {
-            "last_checked": stamp(self.last_checked),
-            "last_status": self.last_status,
-            "last_changed": stamp(self.last_changed),
-            "last_error": self.last_error,
-        }
 
 
 class RaveFeedSource:
