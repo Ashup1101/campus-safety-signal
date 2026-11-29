@@ -4,7 +4,8 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import type { ExpressionSpecification, GeoJSONSource, Map as MapLibre, Popup } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
 import { BOUNDS, CENTER, baseStyle } from "@/components/activity-map";
-import { color, tokens } from "@/lib/client";
+import { mapBounds, mapCenter } from "@/lib/campus";
+import { color, tokens, useCampus } from "@/lib/client";
 import { mapNight, nightLabel, zoneLevels, type Forecasts, type ZoneShapes } from "@/lib/console";
 
 function shaded(shapes: ZoneShapes | null, forecasts: Forecasts | null) {
@@ -42,6 +43,13 @@ export function ConsoleForecastMap({
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<MapLibre | null>(null);
   const [ready, setReady] = useState(false);
+  const campus = useCampus();
+
+  useEffect(() => {
+    if (!ready || !map.current) return; // the campus's own map area once it answers
+    map.current.setMaxBounds(mapBounds(campus));
+    map.current.jumpTo({ center: mapCenter(campus) });
+  }, [ready, campus]);
 
   useEffect(() => {
     let cancelled = false;
