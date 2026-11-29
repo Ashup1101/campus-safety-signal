@@ -97,3 +97,21 @@ export function region(campus: Campus, delta: number) {
 export function campusArea(campus: Campus): { lat: number; lon: number; radius_m: number } {
   return { ...campus.map.campus };
 }
+
+/** The place name in messages ("Bloomington" from "IU Bloomington"). */
+export function placeName(campus: Campus): string {
+  const prefix = `${campus.institution} `;
+  return campus.short_name.startsWith(prefix) ? campus.short_name.slice(prefix.length) : campus.short_name;
+}
+
+/** Whether a point lies in the campus's service area (where zones and area checks work). */
+export function serves(campus: Campus, lat: number, lon: number): boolean {
+  const [[south, west], [north, east]] = campus.map.service_area;
+  return south <= lat && lat <= north && west <= lon && lon <= east;
+}
+
+/** The demo home point when it lies in this campus's area, else the campus's map center. */
+export function homeFor(campus: Campus, demoHome: { lat: number; lon: number }): { lat: number; lon: number } {
+  if (serves(campus, demoHome.lat, demoHome.lon)) return demoHome;
+  return { lat: campus.map.center[0], lon: campus.map.center[1] };
+}

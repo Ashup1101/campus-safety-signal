@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
+import { placeName, region } from "../campus";
 import { Pressable, Text, TextInput, View } from "react-native";
 import MapView, { Circle } from "react-native-maps";
-import { api, apiSend } from "../client";
+import { api, apiSend, useCampus } from "../client";
 
 interface Zone {
   id: number;
@@ -10,11 +11,11 @@ interface Zone {
   lon: number;
   radius_m: number;
 }
-const REGION = { latitude: 39.1672, longitude: -86.524, latitudeDelta: 0.03, longitudeDelta: 0.03 };
 const RADII = [200, 400, 800, 1500];
 
 // Watch zones: where alerts and digests matter to this person. Up to 5, own zones only.
 export function ZonesEditor({ token, zoneColor }: { token: string; zoneColor: string }) {
+  const campus = useCampus();
   const [zones, setZones] = useState<Zone[]>([]);
   const [center, setCenter] = useState<{ lat: number; lon: number } | null>(null);
   const [radius, setRadius] = useState(400);
@@ -32,7 +33,7 @@ export function ZonesEditor({ token, zoneColor }: { token: string; zoneColor: st
       return;
     }
     const response = await apiSend("/api/zones", token, "POST", { name, lat: center.lat, lon: center.lon, radius_m: radius });
-    setNote(response.ok ? "Zone saved." : response.status === 409 ? "Up to 5 watch zones." : "Pick a place around Bloomington.");
+    setNote(response.ok ? "Zone saved." : response.status === 409 ? "Up to 5 watch zones." : `Pick a place around ${placeName(campus)}.`);
     if (response.ok) {
       setCenter(null);
       setName("");
@@ -68,7 +69,8 @@ export function ZonesEditor({ token, zoneColor }: { token: string; zoneColor: st
       <View className="mt-2 h-56 overflow-hidden rounded-xl">
         <MapView
           style={{ flex: 1 }}
-          initialRegion={REGION}
+          key={campus.id}
+          initialRegion={region(campus, 0.03)}
           onPress={(e) => setCenter({ lat: e.nativeEvent.coordinate.latitude, lon: e.nativeEvent.coordinate.longitude })}
         >
           {zones.map((zone) => (

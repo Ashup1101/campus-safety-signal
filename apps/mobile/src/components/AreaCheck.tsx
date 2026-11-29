@@ -1,7 +1,8 @@
 import * as Location from "expo-location";
+import { placeName } from "../campus";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import { apiSend } from "../client";
+import { apiSend, useCampus } from "../client";
 import type { SegmentLevel, TimeWindow } from "../shared/api";
 import tokens from "../shared/tokens.json";
 
@@ -14,6 +15,7 @@ interface Nearby {
 
 // One location reading, sent once, answered with the streets within 400 m. Nothing is stored.
 export function AreaCheck({ token, window }: { token: string; window: TimeWindow }) {
+  const campus = useCampus();
   const [found, setFound] = useState<Nearby[] | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const check = async () => {
@@ -28,7 +30,7 @@ export function AreaCheck({ token, window }: { token: string; window: TimeWindow
       lon: here.coords.longitude,
     });
     if (!response.ok) {
-      setNote(response.status === 422 ? "This works around Bloomington only." : "Could not check right now.");
+      setNote(response.status === 422 ? `This works around ${placeName(campus)} only.` : "Could not check right now.");
       return;
     }
     setNote(null);

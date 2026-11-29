@@ -1,4 +1,5 @@
 import * as Location from "expo-location";
+import { homeFor } from "../campus";
 import * as Notifications from "expo-notifications";
 import { House, LogOut, MapPin, PauseCircle, Settings as SettingsIcon, Shield } from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -81,6 +82,9 @@ export function StudentHome({
 }) {
   const dark = useColorScheme() === "dark";
   const token = session.token;
+  const campus = useCampus();
+  const campusNow = useRef(campus); // read by the long-lived location watcher
+  campusNow.current = campus;
   const [viewers, setViewers] = useState<string[]>([]);
   const [okRequest, setOkRequest] = useState<ParentRequest | null>(null);
   // "Are you OK?", live or still waiting when this screen connects (back from Settings, say):
@@ -291,7 +295,7 @@ export function StudentHome({
             send({ type: "arrived_home" });
             changeSharing("off"); // tells the server too, even if it already counted this arrival
             setNote("You're home. Sharing ended and your family was told you arrived.");
-          } else if (now.sharing === "on" && now.untilHome && distance(point, HOME) <= HOME_RADIUS_M) {
+          } else if (now.sharing === "on" && now.untilHome && distance(point, homeFor(campusNow.current, HOME)) <= HOME_RADIUS_M) {
             changeSharing("off");
             setNote("You're home. Sharing turned off.");
           } else if (now.sharing === "on" && now.viewers.length > 0) {
@@ -326,7 +330,7 @@ export function StudentHome({
   const windowLabel = window === "tonight" ? "Tonight" : window === "late_night" ? "Late nights" : "Event nights";
   const threads = threadsOf(alerts, now);
   const tonight = tonightOf(segments, window, threads, now);
-  const primary = brandColor(useCampus().theme, dark);
+  const primary = brandColor(campus.theme, dark);
   const muted = dark ? "#c9bba9" : "#5c4f4a";
 
   return (
