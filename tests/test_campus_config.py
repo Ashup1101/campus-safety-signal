@@ -120,3 +120,21 @@ def test_public_names_with_and_without_optional_titles(tmp_path: Path) -> None:
     }
     example = campus.load(write(tmp_path, VALID)).public()
     assert (example["institution"], example["console_title"]) == ("ESU", "ESU demo console")
+
+
+def test_vendor_credential_header_and_env_go_together(tmp_path: Path) -> None:
+    vendor: dict[str, Any] = {
+        "name": "esu_vendor",
+        "kind": "vendor_api",
+        "params": {
+            "url": "https://api.example.edu/alerts",
+            "mapping": {"id": "id", "text": "t", "sent_at": "at"},
+            "auth_header": "X-Api-Key",
+        },
+    }
+    with pytest.raises(campus.CampusConfigError, match=r"params\.auth_env"):
+        campus.load(write(tmp_path, {**VALID, "alert_sources": [vendor]}))
+    vendor["params"]["mapping"] = {"id": "id", "text": "t"}  # sent_at missing
+    del vendor["params"]["auth_header"]
+    with pytest.raises(campus.CampusConfigError, match=r"mapping\.sent_at"):
+        campus.load(write(tmp_path, {**VALID, "alert_sources": [vendor]}))
