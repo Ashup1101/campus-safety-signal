@@ -3,11 +3,12 @@ published -> SNS, or a local fan-out when no topic is configured), sync-director
 (delivery counts and latency from the ledger). Logs carry counts only."""
 
 import argparse
+import asyncio
 import logging
 import os
 import statistics
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -18,6 +19,8 @@ from campus_safety.alerts import directory, events, followups, publish, snapshot
 from campus_safety.alerts.ledger import LakeLedger, publish_key
 from campus_safety.alerts.rules import Incident, decide
 from campus_safety.lake.storage import LakeConfigError, open_lake
+from campus_safety.official import campus, registry
+from campus_safety.official.common import error_kind
 
 log = logging.getLogger("alerts")
 WAREHOUSE = Path("data", "warehouse", "warehouse.duckdb")
@@ -168,6 +171,58 @@ def report() -> int:
     return 0
 
 
+def sources_check(path: Path, fetch_once: str | None, env: Mapping[str, str] = os.environ) -> int:
+    """Validate the campus config, list its alert sources and name missing secret variables
+    (never their values). With fetch_once, read one source once without relaying anything."""
+    try:
+        config = campus.load(path)
+    except campus.CampusConfigError as e:
+        print(f"invalid campus config: {e}")
+        return 1
+    print(f"campus: {config.name} ({config.short_name}), {config.timezone}")
+    if not config.alert_sources:
+        print("no alert sources configured (drills and replays are built in)")
+    missing_any = False
+    for source in config.alert_sources:
+        missing = [n for n in registry.required_envs(source) if not env.get(n)]
+        missing_any |= bool(missing) and source.enabled
+        state = "enabled" if source.enabled else "disabled"
+        note = f"  missing secret: {', '.join(missing)}" if missing else ""
+        test = "  test accounts only" if source.test_only else ""
+        print(f"{source.name:<24} {source.kind:<11} {state}{test}{note}")
+    if fetch_once is None:
+        return 1 if missing_any else 0
+    return asyncio.run(_fetch_once(config, fetch_once, env))
+
+
+async def _fetch_once(config: campus.CampusConfig, name: str, env: Mapping[str, str]) -> int:
+    chosen = config.source(name)
+    if chosen is None:
+        print(f"no source named {name}")
+        return 1
+    if chosen.kind == "webhook":
+        print(f"{name}: webhooks receive alerts; there is nothing to fetch")
+        return 0
+    one = campus.CampusConfig(config.id, config.name, config.short_name, config.timezone, (chosen,))
+    built = registry.build(one, live=True, env=env)
+    (entry,) = built.entries
+    if entry.state != "on":
+        print(f"{name}: not started ({entry.state})")
+        return 1
+    try:
+        items = await entry.source.fetch_items()  # one read; nothing is relayed
+    except Exception as e:  # report the kind only: messages may carry page text
+        print(f"{name}: failed ({error_kind(e)})")
+        return 1
+    if items is None:
+        print(f"{name}: unchanged since the last read")
+        return 0
+    health = entry.health
+    issue = f", last error {health.last_error}" if health and health.last_error else ""
+    print(f"{name}: read {len(items)} alerts{issue}; nothing was sent")
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="alerts", description=__doc__)
     parser.add_argument("--warehouse", type=Path, default=WAREHOUSE)
@@ -178,7 +233,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     sync = commands.add_parser("sync-directory", help="subscribers.yaml -> lake JSON")
     sync.add_argument("--path", type=Path, default=directory.SUBSCRIBERS)
     commands.add_parser("report", help="published, delivered, latency")
+    sources = commands.add_parser("sources", help="official alert sources in the campus config")
+    checks = sources.add_subparsers(dest="action", required=True)
+    check = checks.add_parser("check", help="validate config, list sources, name missing secrets")
+    check.add_argument("--config", type=Path, default=campus.CONFIG)
+    check.add_argument("--fetch-once", metavar="NAME", help="read one source once, send nothing")
     args = parser.parse_args(argv)
+    if args.command == "sources":
+        return sources_check(args.config, args.fetch_once)
     since = args.since or datetime.now(UTC)
     if since.tzinfo is None:
         since = since.replace(tzinfo=UTC)
