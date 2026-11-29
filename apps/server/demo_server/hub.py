@@ -158,6 +158,8 @@ class Hub:
             message["viewers"] = self.viewers(account.id)
             message["sharing"] = self.sharing(account.id)
             message["check_ins"] = self._check_ins_of({account.id})
+            message["ok_requests"] = self._waiting(self._ok, account.id)
+            message["band_requests"] = self._waiting(self._band, account.id)
             key = self.store.take_undelivered_key(account.id)
             if key:  # once per key, over the student's own authenticated socket
                 message["signing"] = {"key_id": key[0], "secret": key[1], "label": signing.LABEL}
@@ -166,6 +168,18 @@ class Hub:
             message["students"] = [self._student(s) for s in students]
             message["check_ins"] = self._check_ins_of(set(students))
         return message
+
+    def _waiting(
+        self, requests: dict[str, tuple[str, str]], student_id: str
+    ) -> list[dict[str, str]]:
+        """Requests still open for this student, oldest first. The live message goes out once, so
+        a screen that was closed then (the app on Settings) gets them again when it connects."""
+        labels = self.store.parents_of(student_id)
+        return [
+            {"request_id": request_id, "from": labels[parent]}
+            for request_id, (parent, student) in requests.items()
+            if student == student_id and parent in labels
+        ]
 
     def check_ins(self, thread_id: str) -> list[dict[str, Any]]:
         return list(self._check_ins.get(thread_id, {}).values())

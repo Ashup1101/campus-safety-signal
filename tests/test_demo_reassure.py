@@ -143,6 +143,52 @@ def test_are_you_ok_asks_the_student_first_and_tells_the_parent_only_without_an_
     assert [m["state"] for m in mom.of("ok_result")] == ["ok", "no_answer", "call_me", "off"]
 
 
+def test_are_you_ok_waits_for_a_student_who_was_not_connected(store: Store) -> None:  # noqa: F811
+    """Sam had Settings open (the home screen's socket was closed) when Mom asked."""
+
+    async def scenario() -> tuple[FakePeer, FakePeer, FakePeer, str | None]:
+        hub = hub_for(store)
+        mom = FakePeer()
+        await hub.join(account(store, "parent_mom"), mom)
+        rid = await hub.ask_ok(account(store, "parent_mom"), "student_sam")
+        await hub.ask_ok(account(store, "parent_dad"), "student_alex")  # not Sam's to see
+        sam_account, back = account(store, "student_sam"), FakePeer()
+        await hub.join(sam_account, back)
+        await hub.message(sam_account, {"type": "ok_answer", "request_id": rid, "answer": "ok"})
+        await hub.leave(sam_account, back)
+        again = FakePeer()
+        await hub.join(sam_account, again)
+        return mom, back, again, rid
+
+    mom, back, again, rid = asyncio.run(scenario())
+    assert back.of("hello")[0]["ok_requests"] == [{"request_id": rid, "from": "Mom"}]
+    assert [m["state"] for m in mom.of("ok_result")] == ["ok"]
+    assert again.of("hello")[0]["ok_requests"] == []  # answered: gone
+
+
+def test_a_band_request_survives_the_phone_reconnecting(store: Store) -> None:  # noqa: F811
+    """The socket closed before the phone answered (left for Settings mid-answer)."""
+    secret = store.device_key("student_sam")[1]  # type: ignore[index]
+
+    async def scenario() -> tuple[FakePeer, FakePeer, FakePeer, str | None]:
+        hub = hub_for(store)
+        mom, sam = await joined(store, hub)
+        sam_account = account(store, "student_sam")
+        rid = await hub.request_band(account(store, "parent_mom"), "student_sam")
+        await hub.leave(sam_account, sam)
+        back = FakePeer()
+        await hub.join(sam_account, back)
+        await hub.message(sam_account, answer(secret, str(rid), "nearby"))
+        again = FakePeer()
+        await hub.join(sam_account, again)
+        return mom, back, again, rid
+
+    mom, back, again, rid = asyncio.run(scenario())
+    assert back.of("hello")[0]["band_requests"] == [{"request_id": rid, "from": "Mom"}]
+    assert [r["state"] for r in mom.of("band_result")] == ["answered"]
+    assert again.of("hello")[0]["band_requests"] == []
+
+
 def test_only_a_linked_parent_sends_are_you_ok(tmp_path: Path) -> None:
     client = TestClient(
         create_app(

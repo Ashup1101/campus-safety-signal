@@ -136,6 +136,9 @@ export function pointText(p: IncidentPoint["properties"]): string {
   return `${kind[0].toUpperCase()}${kind.slice(1)}, ${day}: ${PLACED[p.precision]}`;
 }
 
+/** "Are you OK?" or a check-in band request from a linked parent, by the label the student knows. */
+export type ParentRequest = { request_id: string; from: string };
+
 export type ServerMessage =
   | {
       type: "hello";
@@ -146,6 +149,9 @@ export type ServerMessage =
       students?: Student[];
       check_ins?: CheckIn[]; // live threads only: a screen opened mid-alert sees them
       signing?: { key_id: string; secret: string; label: string }; // a student, once per key
+      // A student: requests still waiting, oldest first (the live message went out only once).
+      ok_requests?: ParentRequest[];
+      band_requests?: ParentRequest[];
     }
   | { type: "alert"; alert: Alert }
   | { type: "location"; student_id: string; lat: number; lon: number; at: string }
