@@ -29,6 +29,10 @@ class LayoutError(ValueError):
     """The input no longer has the shape we know; never guess at a changed layout."""
 
 
+class MissingSecretError(RuntimeError):
+    """A secret's environment variable is not set (the message names the variable only)."""
+
+
 class TooLongError(ValueError):
     """Alert text over MAX_TEXT_CHARS; it is not relayed."""
 
@@ -125,6 +129,8 @@ def error_kind(error: Exception) -> str:
         return "layout"
     if isinstance(error, TooLongError):
         return "too_long"
+    if isinstance(error, MissingSecretError):
+        return "missing_secret"
     return "error"
 
 
@@ -224,7 +230,7 @@ class PollingSource:
         """Everything the source lists now, or None when it reports no change."""
         raise NotImplementedError
 
-    def after_relay(self, items: list[Item]) -> None:
+    async def after_relay(self, items: list[Item]) -> None:
         """Called once the poll's new items are handled (an inbox marks them seen)."""
 
     def interval(self) -> float:
@@ -258,7 +264,7 @@ class PollingSource:
                 self.health.last_error = "too_long"
         if new:
             self.health.last_changed = self.health.last_checked or self._now()
-        self.after_relay(items)
+        await self.after_relay(items)
         floor = datetime.min.replace(tzinfo=UTC)
         return sorted(alerts, key=lambda a: a.official_at or floor)
 
