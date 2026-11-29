@@ -51,3 +51,26 @@ uv run lake coverage                      # which dates the history covers
 
 `make infra-plan` and `make infra-apply` read `AWS_PROFILE` and `AWS_REGION` from `.env`.
 Data, notes, and secrets stay local and are gitignored.
+
+## Add a campus
+
+One deployment serves one campus, described by `configs/campus.yaml` (IU Bloomington today). A
+new university is a config file plus its own secrets, not new code. `configs/campus.example.yaml`
+is a fictional campus with one source of each kind; it runs end to end in the tests.
+
+1. Copy `configs/campus.example.yaml`, set `id`, `name`, `short_name` and `timezone`.
+2. List the campus's official alert sources under `alert_sources`. Kinds: `web_page` (an
+   IU-Notify-style alert page), `cap_rss` (CAP 1.2, RSS or Atom feed), `webhook` (signed POSTs to
+   `/api/hooks/<name>`: HMAC-SHA256 of `"<timestamp>.<body>"` in `X-CSS-Signature`, Unix time in
+   `X-CSS-Timestamp`), `email` (IMAP mailbox subscribed directly to the alert list; sender
+   allowlist plus DKIM pass) and `vendor_api` (a JSON alert list read through dotted-path
+   field mappings). `test_only: true` keeps a source on test accounts while you try it.
+3. Secrets are never written in the file: each `*_env` param names an environment variable.
+4. Check it: `uv run alerts sources check --config <file>` (lists sources, names missing
+   secrets, never prints their values); `--fetch-once <name>` reads one source without sending.
+5. Run the demo with it: `CAMPUS_CONFIG=<file> make demo`. Pollers start only when live feeds are
+   on (the default for `make demo`; `DEMO_LIVE_FEED=0` turns them off). The console Health data at
+   `/api/console/sources` shows each source's status.
+
+Every outbound fetch checks robots.txt first and identifies itself honestly. Alerts are relayed
+word for word; a thread closes only on the source's own all-clear word (`all_clear_words`).
