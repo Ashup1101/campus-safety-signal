@@ -218,8 +218,10 @@ class PollingSource:
         test_only: bool = False,
         sleep: Sleep = asyncio.sleep,
         now: Now = _utc_now,
+        calendar: events.Calendar | None = None,
     ) -> None:
         self.name = name
+        self._calendar = calendar  # the campus's late nights and event nights (IU's when None)
         self.all_clear_words, self.test_only = all_clear_words, test_only
         self._interval = interval_seconds
         self._sleep, self._now = sleep, now
@@ -234,7 +236,8 @@ class PollingSource:
         """Called once the poll's new items are handled (an inbox marks them seen)."""
 
     def interval(self) -> float:
-        if events.high_alert(self._now()):
+        high = self._calendar.high_alert if self._calendar else events.high_alert
+        if high(self._now()):
             return min(HIGH_ALERT_INTERVAL_SECONDS, self._interval)
         return self._interval
 

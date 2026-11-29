@@ -14,6 +14,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from html.parser import HTMLParser
+from zoneinfo import ZoneInfo
 
 from campus_safety import events, fetch
 from campus_safety.lake import bronze
@@ -82,7 +83,7 @@ class _Table(HTMLParser):
             self._text.append(data)
 
 
-def parse_feed(html: str) -> list[RaveAlert]:
+def parse_feed(html: str, zone: ZoneInfo = events.LOCAL) -> list[RaveAlert]:
     table = _Table()
     table.feed(html)
     alerts = []
@@ -98,7 +99,7 @@ def parse_feed(html: str) -> list[RaveAlert]:
                 campus=row["Campus"],
                 status=row["Status"],
                 text=row["Description"],
-                sent_at=sent.replace(tzinfo=events.LOCAL),
+                sent_at=sent.replace(tzinfo=zone),
             )
         )
     if not alerts:
@@ -122,6 +123,7 @@ class RaveFeedSource:
         interval_seconds: float = INTERVAL_SECONDS,
         all_clear_words: tuple[str, ...] = ("Normal",),
         test_only: bool = False,
+        calendar: events.Calendar | None = None,
         get: Get | None = None,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
@@ -129,6 +131,7 @@ class RaveFeedSource:
         self.name, self.url, self.campus = name, url, campus
         self._interval = interval_seconds
         self.all_clear_words, self.test_only = all_clear_words, test_only
+        self._calendar = calendar  # the page shows local times in the campus's time zone
         self._lake = lake
         self._get = get
         self._sleep = sleep
@@ -142,7 +145,7 @@ class RaveFeedSource:
         self.health.last_checked, self.health.last_error = self._now(), type(error).__name__
 
     def interval(self) -> float:
-        high = events.high_alert(self._now())
+        high = (self._calendar.high_alert if self._calendar else events.high_alert)(self._now())
         return min(HIGH_ALERT_INTERVAL_SECONDS, self._interval) if high else self._interval
 
     async def poll(self) -> list[OfficialAlert]:
@@ -157,7 +160,8 @@ class RaveFeedSource:
         self.health.last_error = None
         if page.status == 304:
             return []
-        found = parse_feed(page.body.decode("utf-8", errors="replace"))
+        zone = self._calendar.zone if self._calendar else events.LOCAL
+        found = parse_feed(page.body.decode("utf-8", errors="replace"), zone)
         first = self._seen is None
         seen = self._seen if self._seen is not None else set()
         new = [alert for alert in found if alert.key not in seen]

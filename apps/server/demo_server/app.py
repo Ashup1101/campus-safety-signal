@@ -151,7 +151,9 @@ def create_app(
     geojson = activity.load_segments(settings.warehouse)  # one read: names and levels agree
     seed(store, settings, geojson=geojson)
     names = {f["properties"]["id"]: f["properties"]["name"] for f in geojson["features"]}
-    hub = Hub(store, Clock(), names)
+    campus_config = campus.load(settings.campus_config)  # an invalid file stops start-up here
+    calendar = events.Calendar.from_file(campus_config.timezone, campus_config.event_nights)
+    hub = Hub(store, Clock(nights=calendar.nights, calendar=calendar), names)
     if settings.push_mode == "expo":  # closed apps hear alerts too; off by default
         sender = push.ExpoPushSender(os.environ.get("EXPO_ACCESS_TOKEN") or None)
         hub.push = push.PushChannel(store, sender, lambda: datetime.now(UTC))
@@ -161,15 +163,26 @@ def create_app(
         if settings.email_mode == "smtp"
         else MailboxChannel(store)
     )
-    scheduler = Scheduler(store, channel, settings.warehouse, names, events.load(), hub.clock.now)
+    scheduler = Scheduler(
+        store,
+        channel,
+        settings.warehouse,
+        names,
+        calendar.events,
+        hub.clock.now,
+        local=calendar.local,
+    )
     scheduler.notes_expiry_hours = notes_config.load().expiry_hours
     scheduler.push = hub.push
     drills = DrillSource()
     replays = ReplaySource(load_replays(settings.manual))
-    campus_config = campus.load(settings.campus_config)  # an invalid file stops start-up here
     lake = open_lake(settings.lake_uri) if settings.live_feed else None
     configured = registry.build(
-        campus_config, live=settings.live_feed, lake=lake, options=source_options
+        campus_config,
+        live=settings.live_feed,
+        lake=lake,
+        options=source_options,
+        calendar=calendar,
     )
     sources: list[OfficialAlertSource] = [drills, replays, *configured.running]
     watcher, webhooks = configured.watcher, configured.webhooks
