@@ -1,0 +1,47 @@
+# EXAMPLE ONLY. A fictional campus that shows how a second university plugs in: a config file plus
+# its own secrets, no new code. Every source is test-only (test accounts only) and points at
+# example.edu addresses that do not exist; tests feed them fixtures. Not a real university.
+# Check it: uv run alerts sources check --config configs/campus.example.yaml
+# Run the demo with it: CAMPUS_CONFIG=configs/campus.example.yaml make demo
+id: example_state
+name: Example State University
+short_name: Example State
+timezone: America/Chicago
+alert_sources:
+  # A CAP 1.2 alert feed (bare CAP, RSS or Atom; Atom entries may carry CAP).
+  - name: esu_cap_feed
+    kind: cap_rss
+    test_only: true
+    params:
+      url: https://alerts.example.edu/cap/atom.xml
+      language: en
+      interval_seconds: 60
+  # The campus alert system POSTs signed alerts to /api/hooks/esu_hook.
+  - name: esu_hook
+    kind: webhook
+    test_only: true
+    all_clear_words: [All Clear]
+    params:
+      secret_env: ESU_WEBHOOK_SECRET
+      old_secret_env: ESU_WEBHOOK_SECRET_OLD
+  # A mailbox subscribed directly to the campus alert list (no forwarding: it breaks DKIM).
+  - name: esu_mail
+    kind: email
+    test_only: true
+    params:
+      host: imap.example.edu
+      username: alerts-reader@example.edu
+      password_env: ESU_MAIL_PASSWORD
+      folder: INBOX
+      allowed_senders: [notify@alerts.example.edu]
+      trusted_results_host: mx.example.edu
+  # A vendor's JSON alert list, read through a field mapping (no claim of any vendor's real API).
+  - name: esu_vendor
+    kind: vendor_api
+    test_only: true
+    all_clear_words: [Normal]
+    params:
+      url: https://api.example.edu/v1/alerts
+      auth_header: X-Api-Key
+      auth_env: ESU_VENDOR_KEY
+      mapping: {items: alerts, id: id, text: message, sent_at: createdAt, status: status}
