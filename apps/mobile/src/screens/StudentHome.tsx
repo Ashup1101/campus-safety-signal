@@ -34,8 +34,10 @@ import {
   type Alert,
   type Area,
   type CheckIn,
+  type ClientMessage,
   type Clock,
   type IncidentPoints,
+  type ParentRequest,
   type SegmentFeature,
   type Segments,
   type Sharing,
@@ -79,7 +81,21 @@ export function StudentHome({
   const dark = useColorScheme() === "dark";
   const token = session.token;
   const [viewers, setViewers] = useState<string[]>([]);
-  const [okRequest, setOkRequest] = useState<{ request_id: string; from: string } | null>(null);
+  const [okRequest, setOkRequest] = useState<ParentRequest | null>(null);
+  // "Are you OK?", live or still waiting when this screen connects (back from Settings, say):
+  // the card shows the newest; with the feature off, each is answered "off".
+  const okAsked = (requests: ParentRequest[], reply: (message: ClientMessage) => void, alert: boolean) => {
+    reassurance.get().then((settings) => {
+      if (!settings.areYouOk) {
+        for (const r of requests) reply({ type: "ok_answer", request_id: r.request_id, answer: "off" });
+        return;
+      }
+      const newest = requests[requests.length - 1];
+      if (!newest) return;
+      setOkRequest(newest);
+      if (alert) notifyAreYouOk(newest.from, newest.request_id);
+    });
+  };
   // Consents (Sprint 11): asked the first time each feature is used; location waits for a yes.
   const [consent, setConsent] = useState<Partial<Record<ConsentKind, ConsentState>>>({});
   const [asking, setAsking] = useState<{ kind: ConsentKind; then?: () => void } | null>(null);
@@ -149,14 +165,20 @@ export function StudentHome({
 
   const { send, connected } = useSocket(token, (message, reply) => {
     switch (message.type) {
-      case "hello":
+      case "hello": {
         setViewers(message.viewers ?? []);
         setSharing(message.sharing ?? "off");
         setCheckIns(message.check_ins ?? []);
         setClock(message.clock);
         if (message.signing) signingKey.set(message.signing);
         else signingKey.get().then((key) => key || reply({ type: "key_request" }));
+        const waiting = message.ok_requests ?? [];
+        // A card the server no longer holds (answered from a notification, or forgotten) goes.
+        setOkRequest((card) => (card && waiting.some((r) => r.request_id === card.request_id) ? card : null));
+        okAsked(waiting, reply, false); // the app is open: the card, no second notification
+        for (const r of message.band_requests ?? []) answerBand(r.request_id).then(reply);
         break;
+      }
       case "signing":
         signingKey.set({ key_id: message.key_id, secret: message.secret });
         break;
@@ -166,18 +188,9 @@ export function StudentHome({
       case "band_request":
         answerBand(message.request_id).then(reply);
         break;
-      case "ok_request": {
-        const request = { request_id: message.request_id, from: message.from };
-        reassurance.get().then((settings) => {
-          if (!settings.areYouOk) {
-            reply({ type: "ok_answer", request_id: request.request_id, answer: "off" });
-            return;
-          }
-          setOkRequest(request);
-          notifyAreYouOk(request.from, request.request_id);
-        });
+      case "ok_request":
+        okAsked([{ request_id: message.request_id, from: message.from }], reply, true);
         break;
-      }
       case "check_in": {
         const latest = message.check_in;
         setCheckIns((list) => [...list.filter((c) => c.thread_id !== latest.thread_id), latest]);
