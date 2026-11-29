@@ -135,3 +135,9 @@ def test_polite_get_never_follows_a_redirect_with_a_credential(
     monkeypatch.setattr(fetch, "_get", fake_get)
     fetch.polite_get("https://api.example.edu/alerts", headers={"X-Api-Key": "made-up-key"})
     assert seen == [({"X-Api-Key": "made-up-key"}, False)]
+
+
+def test_redirects_are_refused_by_the_credential_opener() -> None:
+    # Returning None from redirect_request makes urllib raise the 3xx as an HTTP error.
+    found: object = fetch._NoRedirect().redirect_request()  # type: ignore[func-returns-value]
+    assert found is None

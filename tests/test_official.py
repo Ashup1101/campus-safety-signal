@@ -167,3 +167,12 @@ def test_poller_uses_configured_campus_name_and_url() -> None:
     (alert,) = asyncio.run(source.poll())
     assert (alert.source, alert.link) == ("iue_rave", "https://alerts.example.edu/rave")
     assert alert.text == ELSEWHERE[2]
+
+
+def test_a_test_only_page_source_reaches_test_accounts_only() -> None:
+    web = FakeFeed()
+    source = rave.RaveFeedSource(get=web.get, test_only=True)
+    asyncio.run(source.poll())
+    asyncio.run(source.poll())
+    (alert,) = asyncio.run(source.poll())
+    assert (alert.verification, alert.test_only) == ("drill", True)
