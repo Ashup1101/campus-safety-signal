@@ -91,4 +91,9 @@ def test_demo_server_reads_campus_config(tmp_path: Path) -> None:
     assert app.state.campus.short_name == "ESU"
     assert app.state.hooks == {}  # no secret in this process: not registered
     with TestClient(app) as client:
+        names = client.get("/api/campus").json()  # public: no sign-in
+        assert (names["name"], names["console_title"]) == (
+            "Example State University",
+            "ESU demo console",
+        )
         assert client.post("/api/hooks/esu_hook", content=b"{}").status_code == 404

@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConsoleTabs } from "@/components/console-tabs";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { api, color, tokens, useDark, useSocket, type Session } from "@/lib/client";
+import { api, campusNames, color, tokens, useDark, useSocket, type Session } from "@/lib/client";
 import { clockTime, type Clock, type Tone } from "@/shared/api";
 
 interface LatencyRow {
@@ -313,6 +313,11 @@ export function ConsoleView({ session }: { session: Session }) {
   const [watcher, setWatcher] = useState<Watcher | null>(null);
   const [clock, setClock] = useState<Clock | null>(null);
   const [sent, setSent] = useState<string | null>(null);
+  const [title, setTitle] = useState("IUPD demo console");
+
+  useEffect(() => {
+    campusNames().then((found) => found && setTitle(found.console_title));
+  }, []);
 
   const refresh = useCallback(() => {
     if (token) api<LatencyRow[]>("/api/latency", token).then(setRows);
@@ -359,7 +364,7 @@ export function ConsoleView({ session }: { session: Session }) {
           <ShieldCheck className="size-5" aria-hidden />
         </span>
         <div className="mr-auto">
-          <h1 className="text-xl font-semibold tracking-[-0.01em]">IUPD demo console</h1>
+          <h1 className="text-xl font-semibold tracking-[-0.01em]">{title}</h1>
           <p className="text-xs text-muted-foreground">
             Drills and replays reach test accounts only. Every message says DRILL or RECONSTRUCTION.
           </p>

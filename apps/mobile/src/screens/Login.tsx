@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Pressable, Text, TextInput, View, useColorScheme } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AUTH_MODE, chooseRole, emailLink, serverState, tokenFromLink } from "../auth";
-import { login, requestLink, signInWithLink, signUp, type Session } from "../client";
+import { campusNames, login, requestLink, signInWithLink, signUp, type Session } from "../client";
 
 // Test accounts on the local demo server, behind the "Demo accounts" button only.
 const DEMO = [
@@ -119,13 +119,18 @@ export function Login({ onSession }: { onSession: (session: Session) => void }) 
   const [note, setNote] = useState<string | null>(null);
   const offline = () => setNote("The demo server is not running. Start it with `make demo`.");
   const sent = "We sent a sign-in link to your mailbox. Paste it below.";
+  const [campus, setCampus] = useState({ short_name: "IU Bloomington", institution: "IU" });
+
+  useEffect(() => {
+    campusNames().then((found) => found && setCampus(found));
+  }, []);
 
   return (
     <SafeAreaView className="flex-1 justify-center bg-background px-6 dark:bg-background-dark">
       <Shield size={32} color={primary} />
       <Text className="mt-3 text-2xl font-semibold text-foreground dark:text-foreground-dark">Campus Safety Signal</Text>
       <Text className="mb-6 mt-1 text-muted-foreground dark:text-muted-foreground-dark">
-        For IU Bloomington students and their families. Not an official IU service.
+        For {campus.short_name} students and their families. Not an official {campus.institution} service.
       </Text>
       {AUTH_MODE === "supabase" && <EmailSignIn onSession={onSession} />}
       {AUTH_MODE === "demo" && mode === "signup" && (
