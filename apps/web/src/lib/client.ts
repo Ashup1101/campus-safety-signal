@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Account, ClientMessage, ServerMessage } from "@/shared/api";
 import tokens from "@/shared/tokens.json";
+import { IU, withDefaults, type Campus } from "./campus";
 
 export const SERVER = process.env.NEXT_PUBLIC_DEMO_SERVER ?? "http://127.0.0.1:8100";
 
@@ -20,22 +21,28 @@ export async function api<T>(path: string, token: string, init?: RequestInit): P
   return (await response.json()) as T;
 }
 
-/** The campus names from the server's campus config (public, shown before sign-in). */
-export interface CampusNames {
-  id: string;
-  name: string;
-  short_name: string;
-  institution: string;
-  console_title: string;
+let campusRequest: Promise<Campus> | null = null;
+
+/** The campus from the server's campus config (public, shown before sign-in), fetched once. */
+export function fetchCampus(): Promise<Campus> {
+  campusRequest ??= fetch(`${SERVER}/api/campus`)
+    .then((response) => (response.ok ? response.json() : null))
+    .then(withDefaults)
+    .catch(() => IU); // an older or stopped server: keep IU's look and words
+  return campusRequest;
 }
 
-export async function campusNames(): Promise<CampusNames | null> {
-  try {
-    const response = await fetch(`${SERVER}/api/campus`);
-    return response.ok ? ((await response.json()) as CampusNames) : null;
-  } catch {
-    return null; // an older or stopped server: keep the built-in IU words
-  }
+/** The campus for rendering: IU's values first, the server's once they arrive. */
+export function useCampus(): Campus {
+  const [campus, setCampus] = useState<Campus>(IU);
+  useEffect(() => {
+    let live = true;
+    fetchCampus().then((found) => live && setCampus(found));
+    return () => {
+      live = false;
+    };
+  }, []);
+  return campus;
 }
 
 // The console signs in with an emailed one-time link, or the demo console test account.

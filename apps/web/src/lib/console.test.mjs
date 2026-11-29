@@ -64,3 +64,18 @@ test("alert source rows say why in words", async () => {
   assert.equal(alertSourceWords({ ...row, status: "Error", last_error: "robots_blocked" }).why, "its robots.txt does not allow us");
   assert.equal(alertSourceWords({ ...row, kind: "webhook", last_error: "odd" }).why, "the last check failed");
 });
+
+test("campus look: IU first, a campus's own colors, nothing unsafe", async () => {
+  const { IU, themeCss, withDefaults } = await import("./campus.ts");
+  assert.equal(withDefaults(null), IU);
+  const older = withDefaults({ id: "iu_bloomington", name: "x", short_name: "IU Bloomington", institution: "IU", console_title: "IUPD demo console" });
+  assert.deepEqual(older.theme, IU.theme);
+  assert.deepEqual(older.map, IU.map);
+  const esu = withDefaults({ ...IU, institution: "Example State", theme: { primary: "#1f4e79", primary_dark: "#8fb8de" } });
+  assert.equal(esu.institution, "Example State");
+  assert.match(themeCss(esu.theme), /--primary:#1f4e79;.*prefers-color-scheme: dark.*--primary:#8fb8de;/);
+  assert.equal(themeCss({ primary: "red;}body{display:none", primary_dark: "#000000" }), "");
+  const hostile = withDefaults({ ...IU, theme: { primary: "url(x)", primary_dark: "#000000" }, resources: [{ label: "x", url: "javascript:alert(1)" }] });
+  assert.deepEqual(hostile.theme, IU.theme);
+  assert.deepEqual(hostile.resources, IU.resources);
+});
