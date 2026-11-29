@@ -21,9 +21,8 @@ from campus_safety.alerts.rules import Draft
 from campus_safety.geo.place import distance_to_lines
 from campus_safety.lake.storage import open_lake
 from campus_safety.notes import config as notes_config
+from campus_safety.official import campus, registry
 from campus_safety.official.alerts import OfficialAlertSource
-from campus_safety.official.rave import RaveFeedSource
-from campus_safety.official.webhook import WebhookSource
 from demo_server import (
     activity,
     ask,
@@ -141,7 +140,11 @@ class ClockPreset(BaseModel):
     preset: Literal["live", "late_night", "event_night"]
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None, source_options: registry.Options | None = None
+) -> FastAPI:
+    """The demo app. source_options passes extra constructor arguments to configured alert
+    sources by name (tests inject fake fetchers and mail clients this way)."""
     settings = settings or Settings()
     store = Store(settings.db)
     geojson = activity.load_segments(settings.warehouse)  # one read: names and levels agree
@@ -162,11 +165,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     scheduler.push = hub.push
     drills = DrillSource()
     replays = ReplaySource(load_replays(settings.manual))
-    sources: list[OfficialAlertSource] = [drills, replays]
-    watcher = RaveFeedSource(lake=open_lake(settings.lake_uri)) if settings.live_feed else None
-    if watcher is not None:
-        sources.append(watcher)
-    webhooks: dict[str, WebhookSource] = {}
+    campus_config = campus.load(settings.campus_config)  # an invalid file stops start-up here
+    lake = open_lake(settings.lake_uri) if settings.live_feed else None
+    configured = registry.build(
+        campus_config, live=settings.live_feed, lake=lake, options=source_options
+    )
+    sources: list[OfficialAlertSource] = [drills, replays, *configured.running]
+    watcher, webhooks = configured.watcher, configured.webhooks
     tokens: dict[str, str] = {}
 
     async def relay(source: OfficialAlertSource) -> None:
@@ -204,7 +209,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_middleware(GZipMiddleware, minimum_size=2048)  # ~1,300 generated segments
     app.state.hub, app.state.drills, app.state.replays = hub, drills, replays
     app.state.store, app.state.scheduler_channel = store, channel
-    app.state.hooks = webhooks
+    app.state.hooks, app.state.campus, app.state.sources = webhooks, campus_config, configured
     app.mount("/tiles", StaticFiles(directory=settings.tiles, check_dir=False), name="tiles")
 
     supabase = settings.auth_mode == "supabase"

@@ -120,12 +120,15 @@ class RaveFeedSource:
         name: str = SOURCE,
         url: str = URL,
         interval_seconds: float = INTERVAL_SECONDS,
+        all_clear_words: tuple[str, ...] = ("Normal",),
+        test_only: bool = False,
         get: Get | None = None,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self.name, self.url, self.campus = name, url, campus
         self._interval = interval_seconds
+        self.all_clear_words, self.test_only = all_clear_words, test_only
         self._lake = lake
         self._get = get
         self._sleep = sleep
@@ -181,11 +184,12 @@ class RaveFeedSource:
                 source=self.name,
                 kind=self.kind,
                 text=alert.text,
-                verification="official",
+                verification="drill" if self.test_only else "official",
                 official_at=alert.sent_at,
                 status=alert.status,
                 external_id=alert.key[2],
                 link=self.url,
+                all_clear_words=self.all_clear_words,
             )
             for alert in relay
         ]

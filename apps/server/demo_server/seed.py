@@ -44,6 +44,12 @@ class Settings:
     rag_index: Path = ROOT / "data" / "rag" / "index.duckdb"
     lake_uri: str = (ROOT / "data" / "lake").as_uri()
     live_feed: bool = False
+    # The campus and its alert sources (configs/campus.yaml unless CAMPUS_CONFIG names another).
+    campus_config: Path = field(
+        default_factory=lambda: Path(
+            os.environ.get("CAMPUS_CONFIG") or ROOT / "configs" / "campus.yaml"
+        )
+    )
     replay_speed: float = 60.0
     # Postgres (Supabase) when set; a secret, so never shown in repr or logs.
     database_url: str | None = field(
