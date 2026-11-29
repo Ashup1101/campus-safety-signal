@@ -1,0 +1,13 @@
+<?xml version="1.0"?>
+<!DOCTYPE alert [
+  <!ENTITY a "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa">
+  <!ENTITY b "&a;&a;&a;&a;&a;&a;&a;&a;&a;&a;&a;&a;&a;&a;&a;&a;&a;&a;&a;&a;">
+  <!ENTITY leak SYSTEM "file:///etc/passwd">
+]>
+<alert xmlns="urn:oasis:names:tc:emergency:cap:1.2">
+  <identifier>esu-hostile</identifier>
+  <sent>2026-11-28T21:05:00-06:00</sent>
+  <status>Actual</status>
+  <msgType>Alert</msgType>
+  <info><language>en-US</language><description>&b;&leak;</description></info>
+</alert>

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Synthetic CAP 1.2 alert for tests: made-up university, places and text. -->
+<alert xmlns="urn:oasis:names:tc:emergency:cap:1.2">
+  <identifier>esu-2026-0042</identifier>
+  <sender>alerts@example.edu</sender>
+  <sent>2026-11-28T21:05:00-06:00</sent>
+  <status>Actual</status>
+  <msgType>Alert</msgType>
+  <scope>Public</scope>
+  <info>
+    <language>es-US</language>
+    <category>Safety</category>
+    <event>Alerta</event>
+    <urgency>Immediate</urgency>
+    <severity>Severe</severity>
+    <certainty>Observed</certainty>
+    <description>Texto de prueba.</description>
+    <area><areaDesc>Example State University main campus</areaDesc></area>
+  </info>
+  <info>
+    <language>en-US</language>
+    <category>Safety</category>
+    <event>Campus emergency</event>
+    <urgency>Immediate</urgency>
+    <severity>Severe</severity>
+    <certainty>Observed</certainty>
+    <headline>ESU Alert</headline>
+    <description>ESU Alert: Police activity near Test Hall &amp; Sample Quad.</description>
+    <instruction>Avoid the area until further notice.</instruction>
+    <area>
+      <areaDesc>Example State University main campus</areaDesc>
+      <geocode><valueName>SAME</valueName><value>099001</value></geocode>
+    </area>
+  </info>
+</alert>

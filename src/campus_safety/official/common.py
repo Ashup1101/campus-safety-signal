@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from campus_safety import fetch
+from campus_safety.official.alerts import OfficialAlert, SourceKind
 
 MAX_TEXT_CHARS = 4000
 _KEEP = {"\n", "\t"}
@@ -80,6 +81,41 @@ def error_kind(error: Exception) -> str:
     if isinstance(error, TooLongError):
         return "too_long"
     return "error"
+
+
+@dataclass(frozen=True)
+class Item:
+    """One alert as a connector read it, before it becomes an OfficialAlert."""
+
+    external_id: str
+    text: str  # as sent; cleaned and length-checked by to_alert
+    sent_at: datetime | None
+    status: str  # the source's own word (CAP severity or "Cancel", a vendor's status field)
+    exercise: bool = False  # the source marks it as an exercise or test: test accounts only
+    link: str | None = None
+
+
+def to_alert(
+    item: Item,
+    *,
+    source: str,
+    kind: SourceKind,
+    all_clear_words: tuple[str, ...],
+    test_only: bool = False,
+) -> OfficialAlert:
+    """The OfficialAlert for an item (text cleaned, never rewritten). Exercises and test-only
+    sources use the drill verification, which reaches test accounts only. Raises TooLongError."""
+    return OfficialAlert(
+        source=source,
+        kind=kind,
+        text=relay_text(item.text),
+        verification="drill" if item.exercise or test_only else "official",
+        official_at=item.sent_at,
+        status=item.status,
+        external_id=item.external_id,
+        link=item.link,
+        all_clear_words=all_clear_words,
+    )
 
 
 class Baseline:
