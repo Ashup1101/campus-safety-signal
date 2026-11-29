@@ -48,11 +48,13 @@ class Scheduler:
         names: dict[str, str],
         calendar: Sequence[Event],
         now: Callable[[], datetime],
+        local: Callable[[datetime], datetime] = events.local,
     ) -> None:
         self.store, self.channel, self.warehouse = store, channel, warehouse
         self.push: Any = None  # PushChannel when PUSH_MODE=expo
         self._receipts_at = datetime.min
         self.names, self.calendar, self.now = names, calendar, now
+        self.local = local  # the campus's wall clock
         self.notes_expiry_hours = 24  # configs/notes.yaml expiry_hours (set by the app)
 
     def _unsubscribable(self, account_id: str, kind: str, draft: Draft) -> Draft:
@@ -141,7 +143,7 @@ class Scheduler:
 
     def upcoming(self) -> dict[str, object]:
         """When the next briefing and the next digest are due (local wall time), for the console."""
-        now = events.local(self.now())
+        now = self.local(self.now())
         opens = sorted(
             (datetime.combine(min(e.nights) - timedelta(days=1), BRIEFING_AT), e.name)
             for e in self.calendar
@@ -159,7 +161,7 @@ class Scheduler:
 
     def tick(self) -> int:
         """Send whatever is due now; returns how many new messages landed."""
-        now = events.local(self.now())
+        now = self.local(self.now())
         sent = self._briefings(now) + self._digests(now)
         if sent:
             log.info("scheduler: %d new mailbox messages", sent)

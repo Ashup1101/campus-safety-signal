@@ -55,25 +55,27 @@ class Clock:
     offset: timedelta = timedelta(0)
     event_night: bool = False
     nights: frozenset[date] = field(default_factory=events.event_nights)
+    # The campus's clock (time zone + event nights); IU's unless the campus config names another.
+    calendar: events.Calendar = field(default_factory=lambda: events.Calendar(events.LOCAL))
 
     def now(self) -> datetime:
-        return datetime.now(events.LOCAL) + self.offset
+        return datetime.now(self.calendar.zone) + self.offset
 
     def set(self, preset: str) -> None:
-        real = datetime.now(events.LOCAL)
+        real = datetime.now(self.calendar.zone)
         if preset == "live":
             self.offset, self.event_night = timedelta(0), False
             return
-        target = datetime.combine(real.date(), time(23, 45), events.LOCAL)
+        target = datetime.combine(real.date(), time(23, 45), self.calendar.zone)
         self.offset, self.event_night = target - real, preset == "event_night"
 
     def windows(self) -> list[str]:
         now = self.now()
-        nights = self.nights | {events.night_of(now)} if self.event_night else self.nights
+        nights = self.nights | {self.calendar.night_of(now)} if self.event_night else self.nights
         active = []
-        if events.is_late_night(now):
+        if self.calendar.is_late_night(now):
             active.append("late_night")
-        if events.is_event_night(now, nights):
+        if self.calendar.is_event_night(now, nights):
             active.append("event_night")
         return active
 
@@ -443,7 +445,7 @@ class Hub:
     async def _arrived_home(self, student: Account) -> None:
         """On an event night, a sharing student's phone reached its home area (the phone decides,
         with the student's switch on): sharing ends and linked parents hear "Arrived home" once."""
-        night = events.night_of(self.clock.now())
+        night = self.clock.calendar.night_of(self.clock.now())
         if (
             "event_night" not in self.clock.windows()
             or self.sharing(student.id) != "on"
