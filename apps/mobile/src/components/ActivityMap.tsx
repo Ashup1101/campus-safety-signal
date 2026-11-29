@@ -1,4 +1,6 @@
 import { Fragment } from "react";
+import { useCampus } from "../client";
+import { placeName, region } from "../campus";
 import { Text, View } from "react-native";
 import MapView, { Marker, Polyline } from "react-native-maps";
 import {
@@ -12,7 +14,6 @@ import {
 } from "../shared/api";
 import tokens from "../shared/tokens.json";
 
-const REGION = { latitude: 39.1672, longitude: -86.524, latitudeDelta: 0.016, longitudeDelta: 0.016 };
 // Native markers are costly on a phone: the newest dots only (the server sends newest first).
 export const MAX_DOTS = 150;
 const DOT = { light: "#3a2326", dark: "#f3ede1" };
@@ -46,12 +47,14 @@ export function ActivityMap({
   points?: IncidentPoints | null;
   students?: Student[]; // parent screens: linked students sharing right now (never stored)
 }) {
+  const campus = useCampus();
   const features = segments?.features ?? [];
   const tone = dark ? "dark" : "light";
   return (
     <MapView
       style={{ flex: 1 }}
-      initialRegion={REGION}
+      key={campus.id} // a campus answering after the first paint re-centers the map once
+      initialRegion={region(campus, 0.016)}
       showsUserLocation
       showsPointsOfInterests={false}
       userInterfaceStyle={tone}

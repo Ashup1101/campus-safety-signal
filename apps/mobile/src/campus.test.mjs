@@ -30,3 +30,15 @@ test("unsafe colors and links are refused", () => {
   assert.deepEqual(hostile.theme, IU.theme);
   assert.deepEqual(hostile.resources, IU.resources);
 });
+
+test("place names, service area and the demo home follow the campus", async () => {
+  const { homeFor, placeName, serves } = await import("./campus.ts");
+  const esu = withDefaults({ ...ESU, map: { ...ESU.map, service_area: [[41.3, -90.8], [41.7, -90.2]] } });
+  assert.equal(placeName(IU), "Bloomington");
+  assert.equal(placeName(esu), "Example State");
+  assert.ok(serves(IU, 39.17, -86.52) && !serves(esu, 39.17, -86.52));
+  const demoHome = { lat: 39.16862, lon: -86.51745 };
+  assert.deepEqual(homeFor(IU, demoHome), demoHome);
+  assert.deepEqual(homeFor(esu, demoHome), { lat: 41.5, lon: -90.5 });
+  assert.deepEqual(region(IU, 0.016).latitude, 39.1678);
+});
