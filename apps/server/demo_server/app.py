@@ -91,8 +91,8 @@ WEB = "http://localhost:3100"
 
 class ZoneBody(BaseModel):
     name: Annotated[str, Field(min_length=1, max_length=60)]
-    lat: Annotated[float, Field(ge=39.0, le=39.4)]  # around Bloomington
-    lon: Annotated[float, Field(ge=-86.8, le=-86.3)]
+    lat: Annotated[float, Field(ge=-90, le=90)]  # inside the campus service area (checked)
+    lon: Annotated[float, Field(ge=-180, le=180)]
     radius_m: Annotated[int, Field(ge=100, le=2000)]
 
 
@@ -101,8 +101,8 @@ AREA_M = 400.0
 
 
 class Here(BaseModel):
-    lat: Annotated[float, Field(ge=39.0, le=39.4)]
-    lon: Annotated[float, Field(ge=-86.8, le=-86.3)]
+    lat: Annotated[float, Field(ge=-90, le=90)]  # inside the campus service area (checked)
+    lon: Annotated[float, Field(ge=-180, le=180)]
 
 
 class Question(BaseModel):
@@ -526,8 +526,15 @@ def create_app(
     def zones(me: Me) -> list[dict[str, object]]:
         return [vars(z) for z in store.zones(me.id)]
 
+    def served(lat: float, lon: float) -> None:
+        """Watch zones and area checks work inside the campus's service area only (compared at
+        request time; the point is never stored or logged)."""
+        if not campus_config.map.serves(lat, lon):
+            raise HTTPException(422, f"This works around {campus_config.short_name} only.")
+
     @app.post("/api/zones", status_code=201)
     def add_zone(body: ZoneBody, me: Me) -> dict[str, object]:
+        served(body.lat, body.lon)
         if len(store.zones(me.id)) >= MAX_ZONES:
             raise HTTPException(409, f"up to {MAX_ZONES} watch zones")
         zone_id = store.save_zone(me.id, Zone(body.name.strip(), body.lat, body.lon, body.radius_m))
@@ -535,6 +542,7 @@ def create_app(
 
     @app.put("/api/zones/{zone_id}")
     def edit_zone(zone_id: int, body: ZoneBody, me: Me) -> dict[str, object]:
+        served(body.lat, body.lon)
         zone = Zone(body.name.strip(), body.lat, body.lon, body.radius_m, zone_id)
         if store.save_zone(me.id, zone) is None:
             raise HTTPException(404, "no such zone of yours")
@@ -549,6 +557,7 @@ def create_app(
     def area_check(here: Here, _: Me) -> dict[str, Any]:
         """Streets within 400 m of one location reading, nearest first. The reading is used for
         this answer only: never stored, never logged."""
+        served(here.lat, here.lon)
         levels: dict[str, dict[str, dict[str, str]]] = {}
         for row in store.activity():
             levels.setdefault(row.segment_id, {})[row.window] = {
