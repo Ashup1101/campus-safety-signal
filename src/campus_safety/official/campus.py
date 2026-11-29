@@ -21,7 +21,7 @@ DEFAULT_ALL_CLEAR: dict[str, tuple[str, ...]] = {"web_page": ("Normal",), "cap_r
 MAPPING_FIELDS = ("items", "id", "text", "sent_at", "sent_at_format", "status")
 MAPPING_REQUIRED = ("id", "text", "sent_at")
 _ENV_NAME = re.compile(r"^[A-Z][A-Z0-9_]{0,63}$")
-_TOP = {"id", "name", "short_name", "timezone", "alert_sources"}
+_TOP = {"id", "name", "short_name", "institution", "console_title", "timezone", "alert_sources"}
 _SOURCE = {"name", "kind", "enabled", "test_only", "all_clear_words", "params"}
 _NAME = re.compile(r"^[a-z][a-z0-9_]{0,39}$")
 
@@ -153,6 +153,18 @@ class CampusConfig:
     short_name: str
     timezone: ZoneInfo
     alert_sources: tuple[SourceConfig, ...]
+    institution: str = ""  # whose service this is not ("Not an official IU service")
+    console_title: str = ""  # the police console's heading
+
+    def public(self) -> dict[str, str]:
+        """What the apps may show: names only."""
+        return {
+            "id": self.id,
+            "name": self.name,
+            "short_name": self.short_name,
+            "institution": self.institution or self.short_name,
+            "console_title": self.console_title or f"{self.short_name} demo console",
+        }
 
     def source(self, name: str) -> SourceConfig | None:
         return next((s for s in self.alert_sources if s.name == name), None)
@@ -251,6 +263,10 @@ def parse(data: object) -> CampusConfig:
         short_name=_text("short_name", data["short_name"]),
         timezone=zone,
         alert_sources=tuple(_source(i, raw, seen) for i, raw in enumerate(raw_sources)),
+        institution=_text("institution", data["institution"]) if "institution" in data else "",
+        console_title=(
+            _text("console_title", data["console_title"]) if "console_title" in data else ""
+        ),
     )
 
 

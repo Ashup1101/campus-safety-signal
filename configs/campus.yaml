@@ -4,6 +4,8 @@
 id: iu_bloomington
 name: Indiana University Bloomington
 short_name: IU Bloomington
+institution: IU  # "Not an official IU service"
+console_title: IUPD demo console
 timezone: America/Indiana/Indianapolis
 alert_sources:
   # IU Notify alerts, as IU publishes them on its public alert page (all IU campuses on one page).

@@ -598,6 +598,11 @@ def create_app(
             return {"enabled": False, **schedule}
         return {"enabled": True, **watcher.health.as_dict(), **schedule}
 
+    @app.get("/api/campus")
+    def campus_names() -> dict[str, str]:
+        """The campus names the apps show (public: shown before sign-in)."""
+        return campus_config.public()
+
     @app.get("/api/console/sources")
     def console_sources(_: Console) -> list[dict[str, object]]:
         """Every configured alert source with a plain status word (Fresh, Error, Off) and its

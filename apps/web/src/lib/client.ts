@@ -20,6 +20,24 @@ export async function api<T>(path: string, token: string, init?: RequestInit): P
   return (await response.json()) as T;
 }
 
+/** The campus names from the server's campus config (public, shown before sign-in). */
+export interface CampusNames {
+  id: string;
+  name: string;
+  short_name: string;
+  institution: string;
+  console_title: string;
+}
+
+export async function campusNames(): Promise<CampusNames | null> {
+  try {
+    const response = await fetch(`${SERVER}/api/campus`);
+    return response.ok ? ((await response.json()) as CampusNames) : null;
+  } catch {
+    return null; // an older or stopped server: keep the built-in IU words
+  }
+}
+
 // The console signs in with an emailed one-time link, or the demo console test account.
 export async function signInWithLink(link: string): Promise<Session> {
   const token = link.trim().split("/magic/").pop()?.split(/[\s?#]/)[0] ?? "";

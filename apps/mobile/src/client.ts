@@ -19,6 +19,24 @@ export async function login(accountId: string): Promise<Session> {
   return (await response.json()) as Session;
 }
 
+/** The campus names from the server's campus config (public, shown before sign-in). */
+export interface CampusNames {
+  id: string;
+  name: string;
+  short_name: string;
+  institution: string;
+  console_title: string;
+}
+
+export async function campusNames(): Promise<CampusNames | null> {
+  try {
+    const response = await fetch(`${SERVER}/api/campus`);
+    return response.ok ? ((await response.json()) as CampusNames) : null;
+  } catch {
+    return null; // an older or stopped server: keep the built-in IU words
+  }
+}
+
 async function post(path: string, body: unknown): Promise<Response> {
   return fetch(`${SERVER}${path}`, {
     method: "POST",

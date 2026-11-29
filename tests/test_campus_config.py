@@ -108,3 +108,15 @@ def test_missing_file_and_bad_yaml(tmp_path: Path) -> None:
     bad.write_text("- just\n- a list\n")
     with pytest.raises(campus.CampusConfigError, match="mapping"):
         campus.load(bad)
+
+
+def test_public_names_with_and_without_optional_titles(tmp_path: Path) -> None:
+    assert campus.load().public() == {
+        "id": "iu_bloomington",
+        "name": "Indiana University Bloomington",
+        "short_name": "IU Bloomington",
+        "institution": "IU",
+        "console_title": "IUPD demo console",
+    }
+    example = campus.load(write(tmp_path, VALID)).public()
+    assert (example["institution"], example["console_title"]) == ("ESU", "ESU demo console")
