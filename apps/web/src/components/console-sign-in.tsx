@@ -5,12 +5,17 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { AUTH_MODE, emailLink, openedSession } from "@/lib/auth";
-import { demoLogin, signInWithLink, type Session } from "@/lib/client";
+import { policeName } from "@/lib/campus";
+import { demoLogin, signInWithLink, useCampus, type Session } from "@/lib/client";
 
-const NOT_CONSOLE = "This website is the IUPD console. Students and parents use the Campus Safety Signal app.";
+const TURNED_AWAY = "not_console"; // a student or parent opened the console (words need the campus)
+const notConsole = (police: string) =>
+  `This website is the ${police} console. Students and parents use the Campus Safety Signal app.`;
 
 // The website is the IUPD console only. Students and parents use the app and are turned away here.
 export function ConsoleSignIn({ onSession }: { onSession: (session: Session) => void }) {
+  const campus = useCampus();
+  const police = policeName(campus);
   const [link, setLink] = useState("");
   const [email, setEmail] = useState("");
   const [note, setNote] = useState<string | null>(null);
@@ -21,7 +26,7 @@ export function ConsoleSignIn({ onSession }: { onSession: (session: Session) => 
     if (!supabase) return;
     openedSession().then((opened) => {
       if (opened.kind === "console") onSession(opened.session);
-      if (opened.kind === "not_console") setNote(NOT_CONSOLE);
+      if (opened.kind === "not_console") setNote(TURNED_AWAY);
     });
   }, [supabase, onSession]);
 
@@ -32,8 +37,10 @@ export function ConsoleSignIn({ onSession }: { onSession: (session: Session) => 
           <span className="mb-2 grid size-10 place-items-center rounded-xl bg-primary text-primary-foreground">
             <ShieldCheck className="size-5" aria-hidden />
           </span>
-          <CardTitle>IUPD console</CardTitle>
-          <CardDescription>For IU police and emergency staff. Students and parents use the app.</CardDescription>
+          <CardTitle>{police} console</CardTitle>
+          <CardDescription>
+            For {campus.institution} police and emergency staff. Students and parents use the app.
+          </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
           {supabase ? (
@@ -76,7 +83,9 @@ export function ConsoleSignIn({ onSession }: { onSession: (session: Session) => 
               </Button>
             </>
           )}
-          {note && <p className="text-sm text-muted-foreground">{note}</p>}
+          {note && (
+            <p className="text-sm text-muted-foreground">{note === TURNED_AWAY ? notConsole(police) : note}</p>
+          )}
         </CardContent>
       </Card>
     </main>

@@ -95,3 +95,8 @@ export function mapBounds(campus: Campus): [number, number, number, number] {
   const [[south, west], [north, east]] = campus.map.view;
   return [west, south, east, north];
 }
+
+/** The campus police name for headings ("IUPD" from "IUPD demo console"). */
+export function policeName(campus: Campus): string {
+  return campus.console_title.replace(/(^|\s+)(demo\s+)?console$/i, "").trim() || campus.institution;
+}
