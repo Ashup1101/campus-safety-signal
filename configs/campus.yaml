@@ -19,6 +19,16 @@ map:
   view: [[39.15, -86.548], [39.188, -86.495]]
   service_area: [[39.0, -86.8], [39.4, -86.3]]
   campus: {lat: 39.1702, lon: -86.5164, radius_m: 1400}
+# Event nights (public dates) for this campus; late night and event nights use the time zone above.
+event_nights: configs/events.yaml
+# Help links in the app (https only, at most 8).
+resources:
+  - label: IU Notify alerts and the Guardian app
+    url: https://protect.iu.edu/emergency-continuity/emergency-alerts/guardian-app.html
+  - label: IU Bloomington emergency contacts and night escort
+    url: https://protect.iu.edu/emergency-continuity/emergency-contacts/iub.html
+  - label: IU's live alert page
+    url: https://emergency.iu.edu/rave/index.html
 alert_sources:
   # IU Notify alerts, as IU publishes them on its public alert page (all IU campuses on one page).
   - name: iu_rave_feed
