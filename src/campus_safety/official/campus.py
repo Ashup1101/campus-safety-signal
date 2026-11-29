@@ -182,6 +182,8 @@ def _params(field: str, kind: str, raw: object) -> dict[str, Any]:
     for key, _ in required:
         if key not in raw:
             raise CampusConfigError(f"{field}.{key}: required for kind {kind}")
+    if ("auth_header" in raw) != ("auth_env" in raw):
+        raise CampusConfigError(f"{field}.auth_env: auth_header and auth_env go together")
     return {key: checks[key](f"{field}.{key}", raw[key]) for key in checks if key in raw}
 
 
