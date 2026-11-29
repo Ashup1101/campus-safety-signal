@@ -7,12 +7,14 @@ only as environment-variable names (`*_env`); errors never echo a configured val
 
 import re
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal, cast, get_args
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import yaml
+
+from campus_safety.official.look import LookError, MapArea, Theme, parse_map, parse_theme
 
 CONFIG = Path(__file__).resolve().parents[3] / "configs" / "campus.yaml"
 ConfiguredKind = Literal["web_page", "cap_rss", "email", "webhook", "vendor_api"]
@@ -21,7 +23,17 @@ DEFAULT_ALL_CLEAR: dict[str, tuple[str, ...]] = {"web_page": ("Normal",), "cap_r
 MAPPING_FIELDS = ("items", "id", "text", "sent_at", "sent_at_format", "status")
 MAPPING_REQUIRED = ("id", "text", "sent_at")
 _ENV_NAME = re.compile(r"^[A-Z][A-Z0-9_]{0,63}$")
-_TOP = {"id", "name", "short_name", "institution", "console_title", "timezone", "alert_sources"}
+_TOP = {
+    "id",
+    "name",
+    "short_name",
+    "institution",
+    "console_title",
+    "timezone",
+    "theme",
+    "map",
+    "alert_sources",
+}
 _SOURCE = {"name", "kind", "enabled", "test_only", "all_clear_words", "params"}
 _NAME = re.compile(r"^[a-z][a-z0-9_]{0,39}$")
 
@@ -155,6 +167,8 @@ class CampusConfig:
     alert_sources: tuple[SourceConfig, ...]
     institution: str = ""  # whose service this is not ("Not an official IU service")
     console_title: str = ""  # the police console's heading
+    theme: Theme = field(default_factory=Theme)
+    map: MapArea = field(default_factory=MapArea)
 
     def public(self) -> dict[str, str]:
         """What the apps may show: names only."""
@@ -257,6 +271,10 @@ def parse(data: object) -> CampusConfig:
     if not isinstance(raw_sources, list):
         raise CampusConfigError("alert_sources: must be a list")
     seen: set[str] = set()
+    try:
+        theme, area = parse_theme(data.get("theme")), parse_map(data.get("map"))
+    except LookError as e:
+        raise CampusConfigError(str(e)) from e
     return CampusConfig(
         id=_text("id", data["id"]),
         name=_text("name", data["name"]),
@@ -267,6 +285,8 @@ def parse(data: object) -> CampusConfig:
         console_title=(
             _text("console_title", data["console_title"]) if "console_title" in data else ""
         ),
+        theme=theme,
+        map=area,
     )
 
 
