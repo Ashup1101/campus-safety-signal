@@ -7,6 +7,22 @@ id: example_state
 name: Example State University
 short_name: Example State
 timezone: America/Chicago
+# Its own look: a made-up navy (text on it stays readable: contrast checked at start-up).
+theme:
+  primary: "#1f4e79"
+  primary_dark: "#8fb8de"
+# A fictional map area over open water (Lake Michigan), so it points at no real campus.
+map:
+  center: [43.5, -87.0]
+  view: [[43.45, -87.08], [43.55, -86.92]]
+  service_area: [[43.3, -87.3], [43.7, -86.7]]
+  campus: {lat: 43.5, lon: -87.0, radius_m: 1200}
+event_nights: configs/events.example.yaml
+resources:
+  - label: Example State safety office
+    url: https://safety.example.edu/contacts
+  - label: Example State alert page
+    url: https://alerts.example.edu/
 alert_sources:
   # A CAP 1.2 alert feed (bare CAP, RSS or Atom; Atom entries may carry CAP).
   - name: esu_cap_feed
