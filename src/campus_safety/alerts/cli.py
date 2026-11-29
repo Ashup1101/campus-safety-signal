@@ -11,15 +11,17 @@ from collections import Counter
 from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import duckdb
 from botocore.exceptions import BotoCoreError, ClientError
 
+from campus_safety import events as calendar_events
 from campus_safety.alerts import directory, events, followups, publish, snapshots
 from campus_safety.alerts.ledger import LakeLedger, publish_key
 from campus_safety.alerts.rules import Incident, decide
 from campus_safety.lake.storage import LakeConfigError, open_lake
-from campus_safety.official import campus, registry
+from campus_safety.official import campus, look, registry
 from campus_safety.official.common import error_kind
 
 log = logging.getLogger("alerts")
@@ -180,6 +182,21 @@ def sources_check(path: Path, fetch_once: str | None, env: Mapping[str, str] = o
         print(f"invalid campus config: {e}")
         return 1
     print(f"campus: {config.name} ({config.short_name}), {config.timezone}")
+    theme, area = config.theme, config.map
+    print(f"institution: {config.institution or config.short_name}")
+    print(
+        f"colors: {theme.primary} (contrast {look.contrast(theme.primary, look.CREAM):.1f}:1),"
+        f" dark {theme.primary_dark} (contrast {look.contrast(theme.primary_dark, look.INK):.1f}:1)"
+    )
+    (south, west), (north, east) = area.service_area
+    print(
+        f"map: center {area.center[0]}, {area.center[1]};"
+        f" service area {south}..{north}, {west}..{east}"
+    )
+    nights = calendar_events.Calendar.from_file(config.timezone, config.event_nights).nights
+    print(f"event nights: {len(nights)} from {config.event_nights.name}")
+    hosts = sorted({urlsplit(url).hostname or "" for _, url in config.resources})
+    print(f"help links: {len(config.resources)} ({', '.join(hosts)})")
     if not config.alert_sources:
         print("no alert sources configured (drills and replays are built in)")
     missing_any = False

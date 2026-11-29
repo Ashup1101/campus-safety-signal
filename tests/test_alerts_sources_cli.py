@@ -76,3 +76,22 @@ def test_fetch_once_failure_reports_the_kind(
     monkeypatch.setattr(fetch, "polite_get", blocked)
     assert cli.main(["sources", "check", "--config", str(config), "--fetch-once", "esu_feed"]) == 1
     assert "esu_feed: failed (robots_blocked)" in capsys.readouterr().out
+
+
+def test_check_shows_the_campus_look(capsys: pytest.CaptureFixture[str]) -> None:
+    root = Path(__file__).resolve().parents[1]
+    example = root / "configs" / "campus.example.yaml"
+    cli.main(["sources", "check", "--config", str(example)])
+    out = capsys.readouterr().out
+    assert "institution: Example State" in out
+    assert "colors: #1f4e79 (contrast 7.6:1), dark #8fb8de (contrast 8.7:1)" in out
+    assert "map: center 43.5, -87.0" in out
+    assert "event nights: 3 from events.example.yaml" in out
+    assert "help links: 2 (alerts.example.edu, safety.example.edu)" in out
+
+
+def test_low_contrast_color_exits_1(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    bad = tmp_path / "campus.yaml"
+    bad.write_text(CONFIG + 'theme: {primary: "#f0e0d0"}\n')
+    assert cli.main(["sources", "check", "--config", str(bad)]) == 1
+    assert "theme.primary" in capsys.readouterr().out
