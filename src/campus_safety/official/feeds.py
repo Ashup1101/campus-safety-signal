@@ -6,13 +6,20 @@ plain text, time is pubDate / updated and the id is guid / id. A feed whose item
 or text is a layout error: never a partial guess.
 """
 
-from collections.abc import Sequence
+import asyncio
+import hashlib
+from collections.abc import Callable, Sequence
 from datetime import datetime
 from email.utils import parsedate_to_datetime
+from typing import Any
 from xml.etree.ElementTree import Element
 
+from campus_safety import fetch
+from campus_safety.lake import bronze
+from campus_safety.lake.storage import Lake
 from campus_safety.official import cap
-from campus_safety.official.common import Item, LayoutError, html_to_text
+from campus_safety.official.alerts import SourceKind
+from campus_safety.official.common import Item, LayoutError, PollingSource, html_to_text
 
 ATOM = "{http://www.w3.org/2005/Atom}"
 FEED_STATUS = "Alert"  # RSS and Atom carry no status word of their own
@@ -123,3 +130,60 @@ def parse(
     else:
         raise LayoutError("not an RSS, Atom or CAP document")
     return [item for item in found if item is not None]
+
+
+Get = Callable[..., fetch.Page]
+
+
+class FeedSource(PollingSource):
+    """Polls one CAP / RSS / Atom feed: polite GET (robots.txt first, honest User-Agent,
+    conditional headers), bronze copy of every changed feed, relay of new items only."""
+
+    kind: SourceKind = "cap_rss"
+
+    def __init__(
+        self,
+        name: str,
+        url: str,
+        *,
+        language: str | None = None,
+        areas: Sequence[str] = (),
+        categories: Sequence[str] = (),
+        lake: Lake | None = None,
+        get: Get | None = None,
+        all_clear_words: tuple[str, ...] = (cap.CANCEL,),
+        **options: Any,
+    ) -> None:
+        super().__init__(name, all_clear_words=all_clear_words, **options)
+        self.url = url
+        self._rules = (language, tuple(areas), tuple(categories))
+        self._lake, self._get = lake, get
+        self._etag: str | None = None
+        self._last_modified: str | None = None
+        self._digest: str | None = None
+
+    async def fetch_items(self) -> list[Item] | None:
+        get = self._get or fetch.polite_get
+        page = await asyncio.to_thread(
+            get, self.url, etag=self._etag, last_modified=self._last_modified
+        )
+        self._etag, self._last_modified = page.etag, page.last_modified
+        self.health.checked(self._now(), page.status)
+        if page.status == 304:
+            return None
+        language, areas, categories = self._rules
+        items = parse(page.body, language, areas, categories)
+        digest = hashlib.sha256(page.body).hexdigest()
+        if digest != self._digest and self._lake is not None:
+            bronze.write(
+                self._lake,
+                source=self.name,
+                body=page.body,
+                url=self.url,
+                fetched_at=page.fetched_at,
+                http_status=page.status,
+                run_id=bronze.new_run_id(),
+                ext="xml",
+            )
+        self._digest = digest
+        return items

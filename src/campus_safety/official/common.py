@@ -5,17 +5,23 @@ Text is relayed exactly as sent; the only change is removing NUL and other contr
 (newline and tab stay). Text over MAX_TEXT_CHARS is not relayed at all.
 """
 
+import asyncio
+import logging
 import re
 import unicodedata
-from collections.abc import Iterable
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from html.parser import HTMLParser
 
-from campus_safety import fetch
+from campus_safety import events, fetch
 from campus_safety.official.alerts import OfficialAlert, SourceKind
 
 MAX_TEXT_CHARS = 4000
+INTERVAL_SECONDS = 60.0
+HIGH_ALERT_INTERVAL_SECONDS = 30.0  # late nights and event nights, as for IU's page
+
+log = logging.getLogger(__name__)
 _KEEP = {"\n", "\t"}
 
 
@@ -180,3 +186,89 @@ class Baseline:
                 self._seen.add(key)
                 fresh.append(key[1])
         return fresh
+
+
+Sleep = Callable[[float], Awaitable[None]]
+Now = Callable[[], datetime]
+
+
+def _utc_now() -> datetime:
+    return datetime.now(UTC)
+
+
+class PollingSource:
+    """A source read on a timer (feeds, vendor APIs, inboxes). Subclasses implement fetch_items;
+    this class takes the baseline, dedupes, turns items into OfficialAlerts (oldest first) and
+    keeps health. A failed poll is recorded by kind and retried on the next interval."""
+
+    kind: SourceKind
+
+    def __init__(
+        self,
+        name: str,
+        *,
+        interval_seconds: float = INTERVAL_SECONDS,
+        all_clear_words: tuple[str, ...] = (),
+        test_only: bool = False,
+        sleep: Sleep = asyncio.sleep,
+        now: Now = _utc_now,
+    ) -> None:
+        self.name = name
+        self.all_clear_words, self.test_only = all_clear_words, test_only
+        self._interval = interval_seconds
+        self._sleep, self._now = sleep, now
+        self._baseline = Baseline(name)
+        self.health = Health()
+
+    async def fetch_items(self) -> list[Item] | None:
+        """Everything the source lists now, or None when it reports no change."""
+        raise NotImplementedError
+
+    def after_relay(self, items: list[Item]) -> None:
+        """Called once the poll's new items are handled (an inbox marks them seen)."""
+
+    def interval(self) -> float:
+        if events.high_alert(self._now()):
+            return min(HIGH_ALERT_INTERVAL_SECONDS, self._interval)
+        return self._interval
+
+    async def poll(self) -> list[OfficialAlert]:
+        """One poll: new alerts, oldest first (none on the first successful poll)."""
+        items = await self.fetch_items()
+        if items is None:
+            return []
+        fresh = set(self._baseline.new(item.external_id for item in items))
+        new: dict[str, Item] = {}
+        for item in items:
+            if item.external_id in fresh:
+                new.setdefault(item.external_id, item)
+        alerts = []
+        for item in new.values():
+            try:
+                alerts.append(
+                    to_alert(
+                        item,
+                        source=self.name,
+                        kind=self.kind,
+                        all_clear_words=self.all_clear_words,
+                        test_only=self.test_only,
+                    )
+                )
+            except TooLongError:
+                self.health.last_error = "too_long"
+        if new:
+            self.health.last_changed = self.health.last_checked or self._now()
+        self.after_relay(items)
+        floor = datetime.min.replace(tzinfo=UTC)
+        return sorted(alerts, key=lambda a: a.official_at or floor)
+
+    async def alerts(self) -> AsyncIterator[OfficialAlert]:
+        while True:
+            try:
+                for alert in await self.poll():
+                    yield alert
+            except Exception as e:  # one bad poll never stops the source
+                kind = error_kind(e)
+                self.health.failed(self._now(), kind)
+                log.warning("%s poll failed: %s", self.name, kind)
+            await self._sleep(self.interval())
