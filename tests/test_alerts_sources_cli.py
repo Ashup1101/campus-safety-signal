@@ -1,0 +1,78 @@
+"""`alerts sources check`: config validation, source list, secret names only, one read."""
+
+from datetime import UTC, datetime
+from pathlib import Path
+
+import pytest
+
+from campus_safety import fetch
+from campus_safety.alerts import cli
+
+FIXTURES = Path(__file__).parent / "fixtures" / "official"
+HOOK_VAR = "ESU_HOOK_KEY"
+CONFIG = f"""
+id: esu
+name: Example State University
+short_name: ESU
+timezone: America/Chicago
+alert_sources:
+  - name: esu_feed
+    kind: cap_rss
+    params: {{url: "https://alerts.example.edu/feed.xml"}}
+  - name: esu_hook
+    kind: webhook
+    test_only: true
+    params: {{secret_env: {HOOK_VAR}}}
+"""
+
+
+@pytest.fixture
+def config(tmp_path: Path) -> Path:
+    path = tmp_path / "campus.yaml"
+    path.write_text(CONFIG)
+    return path
+
+
+def test_lists_sources_and_names_missing_secrets(
+    config: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv(HOOK_VAR, raising=False)
+    assert cli.main(["sources", "check", "--config", str(config)]) == 1
+    out = capsys.readouterr().out
+    assert "Example State University (ESU)" in out
+    assert "esu_feed" in out and "cap_rss" in out
+    assert f"missing secret: {HOOK_VAR}" in out and "test accounts only" in out
+    monkeypatch.setenv(HOOK_VAR, "made-up-value-123")
+    assert cli.main(["sources", "check", "--config", str(config)]) == 0
+    assert "made-up-value-123" not in capsys.readouterr().out
+
+
+def test_invalid_config_exits_1(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    bad = tmp_path / "campus.yaml"
+    bad.write_text(CONFIG.replace("kind: cap_rss", "kind: fax"))
+    assert cli.main(["sources", "check", "--config", str(bad)]) == 1
+    assert "alert_sources[0].kind" in capsys.readouterr().out
+
+
+def test_fetch_once_reads_without_sending(
+    config: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    body = (FIXTURES / "rss.xml").read_bytes()
+    pages = [fetch.Page("https://alerts.example.edu/feed.xml", body, datetime.now(UTC))]
+    monkeypatch.setattr(fetch, "polite_get", lambda url, **_: pages.pop())
+    monkeypatch.setenv(HOOK_VAR, "made-up")
+    assert cli.main(["sources", "check", "--config", str(config), "--fetch-once", "esu_feed"]) == 0
+    out = capsys.readouterr().out
+    assert "esu_feed: read 2 alerts; nothing was sent" in out
+    assert "Gas leak" not in out  # counts, never alert text
+
+
+def test_fetch_once_failure_reports_the_kind(
+    config: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def blocked(url: str, **_: object) -> fetch.Page:
+        raise fetch.RobotsDisallowedError(f"robots.txt disallows {url}")
+
+    monkeypatch.setattr(fetch, "polite_get", blocked)
+    assert cli.main(["sources", "check", "--config", str(config), "--fetch-once", "esu_feed"]) == 1
+    assert "esu_feed: failed (robots_blocked)" in capsys.readouterr().out
