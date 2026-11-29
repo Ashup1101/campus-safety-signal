@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Synthetic RSS 2.0 alert feed for tests: made-up university, places and text. -->
+<rss version="2.0">
+  <channel>
+    <title>Example State University Alerts</title>
+    <link>https://alerts.example.edu/</link>
+    <description>Made-up alerts.</description>
+    <item>
+      <title>ESU Alert</title>
+      <guid isPermaLink="false">esu-rss-2</guid>
+      <pubDate>Sat, 28 Nov 2026 21:10:00 -0600</pubDate>
+      <category>Emergency</category>
+      <description>&lt;p&gt;ESU Alert: Gas leak at Sample Hall.&lt;/p&gt;&lt;p&gt;Leave the building &amp;amp; stay away.&lt;/p&gt;</description>
+      <link>https://alerts.example.edu/2</link>
+    </item>
+    <item>
+      <title>Parking update</title>
+      <guid isPermaLink="false">esu-rss-1</guid>
+      <pubDate>Sat, 28 Nov 2026 08:00:00 -0600</pubDate>
+      <category>News</category>
+      <description>Lot 7 is closed today.</description>
+    </item>
+  </channel>
+</rss>

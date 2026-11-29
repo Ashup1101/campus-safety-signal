@@ -5,10 +5,12 @@ Text is relayed exactly as sent; the only change is removing NUL and other contr
 (newline and tab stay). Text over MAX_TEXT_CHARS is not relayed at all.
 """
 
+import re
 import unicodedata
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
+from html.parser import HTMLParser
 
 from campus_safety import fetch
 from campus_safety.official.alerts import OfficialAlert, SourceKind
@@ -56,6 +58,43 @@ class Health:
 def clean_text(text: str) -> str:
     """The text with NUL and control characters removed, except newline and tab."""
     return "".join(c for c in text if c in _KEEP or unicodedata.category(c) != "Cc")
+
+
+_BLOCKS = frozenset({"p", "div", "li", "tr", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol"})
+_HIDDEN = frozenset({"script", "style", "head", "title"})
+
+
+class _PlainText(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.parts: list[str] = []
+        self._hidden = 0
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag in _HIDDEN:
+            self._hidden += 1
+        elif tag in _BLOCKS or tag == "br":
+            self.parts.append("\n")
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag in _HIDDEN:
+            self._hidden = max(0, self._hidden - 1)
+        elif tag in _BLOCKS:
+            self.parts.append("\n")
+
+    def handle_data(self, data: str) -> None:
+        if not self._hidden:
+            self.parts.append(data)
+
+
+def html_to_text(html: str) -> str:
+    """HTML reduced to its words: tags dropped, block tags become line breaks, spaces within a
+    line collapsed, at most one blank line in a row. Scripts and styles are dropped."""
+    parser = _PlainText()
+    parser.feed(html)
+    parser.close()
+    lines = [" ".join(line.split()) for line in "".join(parser.parts).split("\n")]
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
 
 
 def too_long(text: str) -> bool:
