@@ -41,6 +41,12 @@ export const CONSENT_TEXT: Record<ConsentKind, { title: string; body: string }> 
   },
 };
 
+/** A consent text with the campus's own institution in it (IU's words stay exactly as above). */
+export function consentText(kind: ConsentKind, institution: string): { title: string; body: string } {
+  const { title, body } = CONSENT_TEXT[kind];
+  return { title, body: body.replace("Official IU alerts", `Official ${institution} alerts`) };
+}
+
 export const consentsApi = {
   list: (token: string) => api<Consent[]>("/api/consents", token),
   choose: (token: string, kind: ConsentKind, granted: boolean) =>

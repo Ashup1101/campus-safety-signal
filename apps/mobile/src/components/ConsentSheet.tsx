@@ -1,9 +1,10 @@
 import { Pressable, Text, View } from "react-native";
-import { CONSENT_TEXT, type ConsentKind } from "../consents";
+import { useCampus } from "../client";
+import { consentText, type ConsentKind } from "../consents";
 
 /** Asked the first time a feature is used. Yes and No look the same: no nudging. */
 export function ConsentSheet({ kind, onChoose }: { kind: ConsentKind; onChoose: (granted: boolean) => void }) {
-  const { title, body } = CONSENT_TEXT[kind];
+  const { title, body } = consentText(kind, useCampus().institution);
   return (
     <View accessibilityViewIsModal className="mt-3 rounded-xl border border-border bg-card p-4 dark:border-border-dark dark:bg-card-dark">
       <Text accessibilityRole="header" className="text-base font-semibold text-foreground dark:text-foreground-dark">
