@@ -23,6 +23,7 @@ from campus_safety.lake.storage import open_lake
 from campus_safety.notes import config as notes_config
 from campus_safety.official import campus, registry
 from campus_safety.official.alerts import OfficialAlertSource
+from campus_safety.official.common import Health
 from demo_server import (
     activity,
     ask,
@@ -596,6 +597,31 @@ def create_app(
         if watcher is None:
             return {"enabled": False, **schedule}
         return {"enabled": True, **watcher.health.as_dict(), **schedule}
+
+    @app.get("/api/console/sources")
+    def console_sources(_: Console) -> list[dict[str, object]]:
+        """Every configured alert source with a plain status word (Fresh, Error, Off) and its
+        health; never alert text, secret values or secret names."""
+        found: list[dict[str, object]] = []
+        for entry in configured.entries:
+            health = entry.health.as_dict() if entry.health else Health().as_dict()
+            if entry.state == "missing_secret":
+                health["last_error"] = "missing_secret"
+            word = "Off" if entry.state == "off" else "Error" if health["last_error"] else "Fresh"
+            rejected = getattr(entry.source, "rejected", None)
+            found.append(
+                {
+                    "name": entry.config.name,
+                    "kind": entry.config.kind,
+                    "enabled": entry.config.enabled,
+                    "test_only": entry.config.test_only,
+                    "state": entry.state,
+                    "status": word,
+                    **health,
+                    "rejected": dict(rejected) if rejected else {},
+                }
+            )
+        return found
 
     @app.get("/api/mailbox")
     def mailbox(me: Me) -> list[dict[str, object]]:
