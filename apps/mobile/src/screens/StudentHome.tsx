@@ -12,7 +12,8 @@ import { CommunityNotes } from "../components/CommunityNotes";
 import { Survey } from "../components/Survey";
 import { Inbox, type MailboxMessage } from "../components/Inbox";
 import { Scoreboard } from "../components/Scoreboard";
-import { api, useSocket, type Session } from "../client";
+import { brandColor } from "../campus";
+import { api, useCampus, useSocket, type Session } from "../client";
 import { homeArea, reassurance, signingKey } from "../home";
 import { AreYouOk } from "../components/AreYouOk";
 import { ConsentSheet } from "../components/ConsentSheet";
@@ -325,7 +326,7 @@ export function StudentHome({
   const windowLabel = window === "tonight" ? "Tonight" : window === "late_night" ? "Late nights" : "Event nights";
   const threads = threadsOf(alerts, now);
   const tonight = tonightOf(segments, window, threads, now);
-  const primary = dark ? "#e8667a" : "#9b1c31";
+  const primary = brandColor(useCampus().theme, dark);
   const muted = dark ? "#c9bba9" : "#5c4f4a";
 
   return (

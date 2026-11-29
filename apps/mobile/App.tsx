@@ -2,12 +2,14 @@ import "./global.css";
 import { forgetSession, updateSessionToken } from "./src/background"; // also defines the task
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
-import { Pressable, Text } from "react-native";
+import { vars } from "nativewind";
+import { Pressable, Text, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { onNewToken, signOut } from "./src/auth";
 import { onAreYouOkAnswer, registerAreYouOk } from "./src/notifications";
 import { turnOffPush } from "./src/push";
-import type { Session } from "./src/client";
+import { themeVars } from "./src/campus";
+import { useCampus, type Session } from "./src/client";
 import { AppFooter } from "./src/components/AppFooter";
 import { Login } from "./src/screens/Login";
 import { ParentHome } from "./src/screens/ParentHome";
@@ -38,6 +40,7 @@ function Screens({ session, onLeave }: { session: Session; onLeave: () => void }
 }
 
 export default function App() {
+  const campus = useCampus();
   const [session, setSession] = useState<Session | null>(null);
   // Pushed "Are you OK?" answers work before sign-in too (the push carries its own answer token).
   useEffect(() => {
@@ -62,9 +65,12 @@ export default function App() {
   };
   return (
     <SafeAreaProvider>
-      <StatusBar style="auto" />
-      {session ? <Screens session={session} onLeave={leave} /> : <Login onSession={setSession} />}
-      <AppFooter />
+      {/* The campus brand color for every className that uses "primary" (IU's until it answers). */}
+      <View style={[{ flex: 1 }, vars(themeVars(campus.theme))]}>
+        <StatusBar style="auto" />
+        {session ? <Screens session={session} onLeave={leave} /> : <Login onSession={setSession} />}
+        <AppFooter />
+      </View>
     </SafeAreaProvider>
   );
 }

@@ -8,6 +8,8 @@ import {
   ShieldCheck,
   X,
 } from "lucide-react-native";
+import { brandColor } from "../campus";
+import { useCampus } from "../client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AccessibilityInfo, Animated, Linking, Pressable, Text, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
@@ -240,7 +242,7 @@ export function CheckInControls({
 }) {
   const [picking, setPicking] = useState(false);
   const [changing, setChanging] = useState(false);
-  const primary = dark ? "#e8667a" : "#9b1c31";
+  const primary = brandColor(useCampus().theme, dark);
   if (current && !changing) {
     return (
       <View className="mt-3 flex-row items-center rounded-lg bg-background/60 px-3 py-2 dark:bg-background-dark/60">
