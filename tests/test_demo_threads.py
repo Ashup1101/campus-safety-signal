@@ -115,3 +115,25 @@ def test_hub_sends_the_drill_and_its_all_clear_on_one_thread(tmp_path: Path) -> 
     assert [a["closed"] for a in alerts] == [False, True]
     stored = {r["thread_id"] for r in store.alerts(include_test=True)}
     assert stored == {alerts[0]["thread_id"]}
+
+
+def cap(status: str) -> OfficialAlert:
+    return OfficialAlert(
+        source="esu_cap",
+        kind="cap_rss",
+        text="Made-up alert.",
+        verification="official",
+        official_at=T0,
+        status=status,
+        all_clear_words=("Cancel",),
+    )
+
+
+def test_each_source_closes_only_on_its_own_all_clear_word() -> None:
+    threads = Threads()
+    opened, _ = threads.assign(cap("Alert"), T0)
+    same, closed = threads.assign(cap("Normal"), T0 + timedelta(minutes=5))
+    assert (same, closed) == (opened, False)  # Rave's word means nothing to a CAP source
+    last, closed = threads.assign(cap("cancel"), T0 + timedelta(minutes=9))
+    assert (last, closed) == (opened, True)
+    assert not threads.assign(alert("Cancel"), T0)[1]  # and CAP's word means nothing to Rave

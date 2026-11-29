@@ -22,6 +22,8 @@ class OfficialAlert:
     status: str = "Severe"  # the source's own word, e.g. Severe / Normal
     external_id: str | None = None
     link: str | None = None
+    # The source's own all-clear status words; only these close a thread (never inferred from text).
+    all_clear_words: tuple[str, ...] = ("Normal",)
 
     @property
     def test_only(self) -> bool:
