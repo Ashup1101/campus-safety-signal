@@ -170,3 +170,30 @@ def test_example_campus_plugs_in_every_connector(
     mail = next(e for e in app.state.sources.entries if e.config.name == "esu_mail").source
     assert mail.rejected == {"sender": 1}
     assert all(h == {"X-Api-Key": "made-up"} for u, h in web.calls if u == VENDOR_URL)
+
+
+def test_example_campus_has_its_own_look_area_and_clock(tmp_path: Path) -> None:
+    settings = Settings(
+        data_dir=tmp_path / "demo",
+        warehouse=tmp_path / "missing.duckdb",
+        manual=tmp_path / "none.yaml",
+        tiles=tmp_path / "tiles",
+        campus_config=ROOT / "configs" / "campus.example.yaml",
+    )
+    with TestClient(create_app(settings)) as client:
+        found = client.get("/api/campus").json()
+        assert found["theme"] == {"primary": "#1f4e79", "primary_dark": "#8fb8de"}
+        assert found["map"]["center"] == [43.5, -87.0]
+        assert found["resources"][0]["url"] == "https://safety.example.edu/contacts"
+        token = client.post("/api/login", json={"account_id": "parent_mom"}).json()["token"]
+        mom = {"Authorization": f"Bearer {token}"}
+        zone = {"name": "Near the dorm", "lat": 43.51, "lon": -87.01, "radius_m": 300}
+        assert client.post("/api/zones", headers=mom, json=zone).status_code == 201
+        bloomington = {**zone, "lat": 39.1665, "lon": -86.529}
+        assert client.post("/api/zones", headers=mom, json=bloomington).status_code == 422
+        clock = client.app.state.hub.clock  # type: ignore[attr-defined]
+        assert str(clock.calendar.zone) == "America/Chicago"
+        assert len(clock.calendar.nights) == 3  # its own made-up event nights
+        clock.set("late_night")
+        local = clock.now().astimezone(clock.calendar.zone)
+        assert (local.hour, local.minute) == (23, 45)

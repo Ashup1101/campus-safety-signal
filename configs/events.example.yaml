@@ -1,0 +1,5 @@
+# EXAMPLE ONLY: made-up event nights for the fictional Example State University
+# (configs/campus.example.yaml). Same format as configs/events.yaml.
+events:
+  - {event_id: spring_fest_2027, name: Spring Fest, source: made up for the example campus, nights: [2027-04-10, 2027-04-11]}
+  - {event_id: homecoming_2027, name: Homecoming, source: made up for the example campus, nights: [2027-10-16]}
