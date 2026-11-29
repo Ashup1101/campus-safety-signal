@@ -23,12 +23,14 @@ from campus_safety.lake.storage import open_lake
 from campus_safety.notes import config as notes_config
 from campus_safety.official.alerts import OfficialAlertSource
 from campus_safety.official.rave import RaveFeedSource
+from campus_safety.official.webhook import WebhookSource
 from demo_server import (
     activity,
     ask,
     auth,
     consents,
     console_api,
+    hooks,
     notes_api,
     points,
     push,
@@ -164,6 +166,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     watcher = RaveFeedSource(lake=open_lake(settings.lake_uri)) if settings.live_feed else None
     if watcher is not None:
         sources.append(watcher)
+    webhooks: dict[str, WebhookSource] = {}
     tokens: dict[str, str] = {}
 
     async def relay(source: OfficialAlertSource) -> None:
@@ -201,6 +204,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_middleware(GZipMiddleware, minimum_size=2048)  # ~1,300 generated segments
     app.state.hub, app.state.drills, app.state.replays = hub, drills, replays
     app.state.store, app.state.scheduler_channel = store, channel
+    app.state.hooks = webhooks
     app.mount("/tiles", StaticFiles(directory=settings.tiles, check_dir=False), name="tiles")
 
     supabase = settings.auth_mode == "supabase"
@@ -298,6 +302,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     subscriptions.register(app, store)
     surveys.register(app, current, store)
     push_api.register(app, current, store)
+    hooks.register(app, webhooks)
     app.state.sessions = sessions.register(app, current, store, hub, console)
     notes_api.register(
         app,
