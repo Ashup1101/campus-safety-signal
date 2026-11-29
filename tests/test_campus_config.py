@@ -194,3 +194,55 @@ def test_bad_look_or_map_names_the_field(
 ) -> None:
     with pytest.raises(campus.CampusConfigError, match=field.replace(".", r"\.")):
         campus.load(write(tmp_path, {**VALID, **change}))
+
+
+def test_iu_event_nights_and_help_links() -> None:
+    config = campus.load()
+    assert config.event_nights == campus.EVENTS
+    assert [label for label, _ in config.resources][2] == "IU's live alert page"
+    assert config.resources == campus.IU_RESOURCES
+
+
+def test_own_event_nights_and_help_links(tmp_path: Path) -> None:
+    nights = tmp_path / "nights.yaml"
+    nights.write_text(
+        "events:\n  - {event_id: e1, name: Spring Fest, source: made up, nights: [2027-04-10]}\n"
+    )
+    links = [{"label": "ESU safety office", "url": "https://safety.example.edu/contacts"}]
+    config = campus.load(
+        write(tmp_path, {**VALID, "event_nights": str(nights), "resources": links})
+    )
+    assert config.event_nights == nights
+    assert config.resources == (("ESU safety office", "https://safety.example.edu/contacts"),)
+
+
+@pytest.mark.parametrize(
+    ("change", "field"),
+    [
+        ({"event_nights": "configs/nope.yaml"}, "event_nights"),
+        ({"resources": []}, "resources"),
+        (
+            {"resources": [{"label": "x", "url": "http://safety.example.edu"}]},
+            r"resources\[0\]\.url",
+        ),
+        ({"resources": [{"label": "x", "url": "javascript:alert(1)"}]}, r"resources\[0\]\.url"),
+        (
+            {"resources": [{"label": "x" * 61, "url": "https://a.example.edu"}]},
+            r"resources\[0\]\.label",
+        ),
+        ({"resources": [{"label": "x", "url": "https://a.example.edu"}] * 9}, "resources"),
+        ({"resources": [{"label": "x"}]}, r"resources\[0\]"),
+    ],
+)
+def test_bad_event_nights_or_help_links_name_the_field(
+    tmp_path: Path, change: dict[str, Any], field: str
+) -> None:
+    with pytest.raises(campus.CampusConfigError, match=field):
+        campus.load(write(tmp_path, {**VALID, **change}))
+
+
+def test_invalid_events_file_is_refused(tmp_path: Path) -> None:
+    bad = tmp_path / "bad.yaml"
+    bad.write_text("events:\n  - {event_id: e1, name: X, nights: [2027-04-10]}\n")  # no source
+    with pytest.raises(campus.CampusConfigError, match="not a valid events file"):
+        campus.load(write(tmp_path, {**VALID, "event_nights": str(bad)}))

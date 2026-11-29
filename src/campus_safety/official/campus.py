@@ -14,9 +14,25 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import yaml
 
+from campus_safety import events
 from campus_safety.official.look import LookError, MapArea, Theme, parse_map, parse_theme
 
-CONFIG = Path(__file__).resolve().parents[3] / "configs" / "campus.yaml"
+ROOT = Path(__file__).resolve().parents[3]
+CONFIG = ROOT / "configs" / "campus.yaml"
+EVENTS = ROOT / "configs" / "events.yaml"
+MAX_RESOURCES, MAX_LABEL = 8, 60
+# Help links when a campus lists none: IU's own pages (today's app links).
+IU_RESOURCES = (
+    (
+        "IU Notify alerts and the Guardian app",
+        "https://protect.iu.edu/emergency-continuity/emergency-alerts/guardian-app.html",
+    ),
+    (
+        "IU Bloomington emergency contacts and night escort",
+        "https://protect.iu.edu/emergency-continuity/emergency-contacts/iub.html",
+    ),
+    ("IU's live alert page", "https://emergency.iu.edu/rave/index.html"),
+)
 ConfiguredKind = Literal["web_page", "cap_rss", "email", "webhook", "vendor_api"]
 MIN_INTERVAL_SECONDS = 30.0
 DEFAULT_ALL_CLEAR: dict[str, tuple[str, ...]] = {"web_page": ("Normal",), "cap_rss": ("Cancel",)}
@@ -32,6 +48,8 @@ _TOP = {
     "timezone",
     "theme",
     "map",
+    "event_nights",
+    "resources",
     "alert_sources",
 }
 _SOURCE = {"name", "kind", "enabled", "test_only", "all_clear_words", "params"}
@@ -169,6 +187,8 @@ class CampusConfig:
     console_title: str = ""  # the police console's heading
     theme: Theme = field(default_factory=Theme)
     map: MapArea = field(default_factory=MapArea)
+    event_nights: Path = EVENTS  # this campus's event-night calendar (configs/events.yaml format)
+    resources: tuple[tuple[str, str], ...] = IU_RESOURCES  # help links: (label, https URL)
 
     def public(self) -> dict[str, str]:
         """What the apps may show: names only."""
@@ -256,7 +276,41 @@ def _all_clear(at: str, words: object) -> tuple[str, ...]:
     return tuple(_text(f"{at}.all_clear_words[{i}]", w) for i, w in enumerate(words))
 
 
-def parse(data: object) -> CampusConfig:
+def _event_nights(raw: object, base: Path) -> Path:
+    if raw is None:
+        return EVENTS
+    path = Path(_text("event_nights", raw))
+    path = path if path.is_absolute() else base / path
+    if not path.is_file():
+        raise CampusConfigError("event_nights: file not found")
+    try:
+        events.load(path)
+    except (ValueError, KeyError, TypeError, yaml.YAMLError) as e:
+        raise CampusConfigError("event_nights: not a valid events file") from e
+    return path
+
+
+def _resources(raw: object) -> tuple[tuple[str, str], ...]:
+    if raw is None:
+        return IU_RESOURCES
+    if not isinstance(raw, list) or not 1 <= len(raw) <= MAX_RESOURCES:
+        raise CampusConfigError(f"resources: must list 1 to {MAX_RESOURCES} help links")
+    found = []
+    for i, entry in enumerate(raw):
+        at = f"resources[{i}]"
+        if not isinstance(entry, dict) or set(entry) != {"label", "url"}:
+            raise CampusConfigError(f"{at}: must have exactly label and url")
+        label = _text(f"{at}.label", entry["label"])
+        if len(label) > MAX_LABEL:
+            raise CampusConfigError(f"{at}.label: at most {MAX_LABEL} characters")
+        url = entry["url"]
+        if not isinstance(url, str) or not re.match(r"^https://[^\s/]+\.[^\s/]+(/\S*)?$", url):
+            raise CampusConfigError(f"{at}.url: must be an https link")
+        found.append((label, url))
+    return tuple(found)
+
+
+def parse(data: object, base: Path = ROOT) -> CampusConfig:
     if not isinstance(data, dict):
         raise CampusConfigError("campus config: must be a mapping")
     _unknown("", data, _TOP)
@@ -287,6 +341,8 @@ def parse(data: object) -> CampusConfig:
         ),
         theme=theme,
         map=area,
+        event_nights=_event_nights(data.get("event_nights"), base),
+        resources=_resources(data.get("resources")),
     )
 
 
