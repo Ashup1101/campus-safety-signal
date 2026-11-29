@@ -189,3 +189,13 @@ def test_the_answer_endpoint_refuses_unknown_requests(tmp_path: Path) -> None:
     assert (
         client.post("/api/ok/nope", json={"token": "x" * 20, "answer": "maybe"}).status_code == 422
     )
+
+
+def test_push_titles_use_the_campus_institution(store: Store) -> None:
+    hub, fake = hub_with_push(store)
+    hub.institution = "Example State"
+    asyncio.run(hub.publish(alert(test_only=True)))
+    asyncio.run(hub.publish(alert(test_only=True, text="DRILL: All clear.", status="Normal")))
+    titles = [m.title for m in fake.sent]
+    assert titles.count("Official Example State alert") == 4
+    assert titles.count("Example State all-clear") == 4
