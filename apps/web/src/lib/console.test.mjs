@@ -53,3 +53,14 @@ test("family check-in outcomes read as counts in words", () => {
   assert.equal(outcomeWords({ answered: 3, unreachable: 1 }), "3 answered, 1 phone not reached");
   assert.equal(outcomeWords({}), "none yet");
 });
+
+test("alert source rows say why in words", async () => {
+  const { alertSourceWords } = await import("./console.ts");
+  const row = { name: "esu_feed", kind: "cap_rss", enabled: true, test_only: false, state: "on", status: "Fresh",
+    last_checked: null, last_status: null, last_changed: null, last_error: null, rejected: {} };
+  assert.deepEqual(alertSourceWords(row), { kind: "CAP / RSS feed", why: null });
+  assert.equal(alertSourceWords({ ...row, state: "off" }).why, "live feeds are off");
+  assert.equal(alertSourceWords({ ...row, state: "off", enabled: false }).why, "turned off in the campus config");
+  assert.equal(alertSourceWords({ ...row, status: "Error", last_error: "robots_blocked" }).why, "its robots.txt does not allow us");
+  assert.equal(alertSourceWords({ ...row, kind: "webhook", last_error: "odd" }).why, "the last check failed");
+});

@@ -254,3 +254,44 @@ export interface QueuedNote {
   reports: number;
   created_at: string;
 }
+
+/** One configured official alert source (GET /api/console/sources). */
+export interface AlertSourceRow {
+  name: string;
+  kind: "web_page" | "cap_rss" | "webhook" | "email" | "vendor_api";
+  enabled: boolean;
+  test_only: boolean;
+  state: "on" | "off" | "missing_secret";
+  status: "Fresh" | "Error" | "Off";
+  last_checked: string | null;
+  last_status: number | null;
+  last_changed: string | null;
+  last_error: string | null;
+  rejected: Record<string, number>;
+}
+
+const SOURCE_KINDS: Record<AlertSourceRow["kind"], string> = {
+  web_page: "Alert page",
+  cap_rss: "CAP / RSS feed",
+  webhook: "Webhook",
+  email: "Email inbox",
+  vendor_api: "Vendor API",
+};
+
+const SOURCE_ERRORS: Record<string, string> = {
+  fetch: "could not reach it",
+  robots_blocked: "its robots.txt does not allow us",
+  layout: "its format changed",
+  too_long: "an alert was too long to relay",
+  mapping: "an item was missing a mapped field",
+  missing_secret: "its secret is not set",
+  schema: "a request was not in the expected form",
+};
+
+/** Plain words for an alert source row: its kind, and why it is off or failing (never colour alone). */
+export function alertSourceWords(row: AlertSourceRow): { kind: string; why: string | null } {
+  const kind = SOURCE_KINDS[row.kind] ?? row.kind;
+  if (row.state === "off") return { kind, why: row.enabled ? "live feeds are off" : "turned off in the campus config" };
+  if (row.last_error) return { kind, why: SOURCE_ERRORS[row.last_error] ?? "the last check failed" };
+  return { kind, why: null };
+}

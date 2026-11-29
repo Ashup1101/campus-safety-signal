@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import { ConsoleAlertMetrics } from "@/components/console-alert-metrics";
 import { ChartWithTable } from "@/components/console-charts";
 import { ConsoleForecastMap } from "@/components/console-forecast-map";
+import { ConsoleAlertSources } from "@/components/console-alert-sources";
 import { ConsoleHealth } from "@/components/console-health";
 import { ConsoleModels } from "@/components/console-models";
 import { ConsoleNotes } from "@/components/console-notes";
@@ -23,6 +24,7 @@ import {
   type GapRow,
   type DatabaseInfo,
   type PushCounts,
+  type AlertSourceRow,
   type SourceHealth,
   type TrendWeek,
   type ZoneShapes,
@@ -233,6 +235,7 @@ export function ConsoleTabs({ token, dark, overview }: { token: string; dark: bo
   const health = useConsole<SourceHealth[]>(tab === "Health" ? "/api/console/health" : null, token);
   const database = useConsole<DatabaseInfo>(tab === "Health" ? "/api/console/database" : null, token);
   const pushes = useConsole<PushCounts>(tab === "Health" ? "/api/console/push" : null, token);
+  const alertSources = useConsole<AlertSourceRow[]>(tab === "Health" ? "/api/console/sources" : null, token);
 
   const toggle = () => {
     setRealOnly((value) => {
@@ -360,6 +363,11 @@ export function ConsoleTabs({ token, dark, overview }: { token: string; dark: bo
           {tab === name && name === "Health" && (
             <Panel title="Data health" description="How fresh each public source is (real data only).">
               <ConsoleHealth sources={health} database={database} pushes={pushes} />
+            </Panel>
+          )}
+          {tab === name && name === "Health" && (
+            <Panel title="Alert sources" description="Each official alert channel in the campus config.">
+              <ConsoleAlertSources rows={alertSources} />
             </Panel>
           )}
         </div>
