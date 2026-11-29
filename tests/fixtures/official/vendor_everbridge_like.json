@@ -1,0 +1,9 @@
+{
+  "_note": "Synthetic test data in a made-up vendor layout; no real vendor API is claimed.",
+  "data": {
+    "notifications": [
+      {"notificationId": "n-77", "type": "Emergency", "priority": "High", "createdDate": 1795922400000, "message": {"title": "ESU", "body": "ESU Alert: Made-up water main break at Lot 9.\nUse the north entrance."}},
+      {"notificationId": "n-76", "type": "Info", "priority": "Low", "createdDate": 1795918800000, "message": {"title": "ESU", "body": "Library hours change."}}
+    ]
+  }
+}

@@ -85,8 +85,20 @@ def tls_context() -> ssl.SSLContext:
     return context
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Requests that carry credentials never follow redirects (urllib would forward the
+    credential header to whatever host the redirect names)."""
+
+    def redirect_request(self, *args: object, **kwargs: object) -> None:
+        return None
+
+
 def _get(
-    url: str, max_bytes: int, timeout: float, extra: dict[str, str] | None = None
+    url: str,
+    max_bytes: int,
+    timeout: float,
+    extra: dict[str, str] | None = None,
+    follow_redirects: bool = True,
 ) -> tuple[int, bytes, Message]:
     if urlsplit(url).scheme != "https":
         raise FetchError(f"refusing non-https URL {url!r}")
@@ -94,7 +106,11 @@ def _get(
     headers = {"User-Agent": USER_AGENT, "Accept-Encoding": "gzip", **(extra or {})}
     request = urllib.request.Request(url, headers=headers)  # noqa: S310
     try:
-        with urllib.request.urlopen(request, timeout=timeout, context=tls_context()) as response:  # noqa: S310
+        opener = urllib.request.build_opener(
+            urllib.request.HTTPSHandler(context=tls_context()),
+            *(() if follow_redirects else (_NoRedirect,)),
+        )
+        with opener.open(request, timeout=timeout) as response:
             if urlsplit(response.geturl()).scheme != "https":
                 raise FetchError(f"{url} redirected off https to {response.geturl()}")
             raw = response.read(max_bytes + 1)
@@ -143,19 +159,25 @@ def polite_get(
     timeout: float = TIMEOUT_SECONDS,
     etag: str | None = None,
     last_modified: str | None = None,
+    headers: dict[str, str] | None = None,
 ) -> Page:
     """GET after a robots.txt check. With etag / last_modified it is a conditional request and
-    an unchanged page comes back as status 304 with an empty body."""
+    an unchanged page comes back as status 304 with an empty body. Extra headers (a vendor's
+    credential) are never sent across a redirect: the request does not follow one."""
     check_robots(url)
     conditional = {"If-None-Match": etag} if etag else {}
     if last_modified:
         conditional["If-Modified-Since"] = last_modified
-    status, body, headers = _get(url, max_bytes, timeout, conditional)
+    if headers:
+        extra = {**conditional, **headers}
+        status, body, received = _get(url, max_bytes, timeout, extra, follow_redirects=False)
+    else:
+        status, body, received = _get(url, max_bytes, timeout, conditional)
     return Page(
         url=url,
         body=body,
         fetched_at=datetime.now(UTC),
         status=status,
-        etag=headers.get("ETag") or etag,
-        last_modified=headers.get("Last-Modified") or last_modified,
+        etag=received.get("ETag") or etag,
+        last_modified=received.get("Last-Modified") or last_modified,
     )

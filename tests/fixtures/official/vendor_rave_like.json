@@ -1,0 +1,8 @@
+{
+  "_note": "Synthetic test data in a made-up vendor layout; no real vendor API is claimed.",
+  "alerts": [
+    {"id": 902, "message": "ESU Alert: Made-up shelter in place at Sample Quad.", "createdAt": "2026-11-28T21:12:00-06:00", "status": "Severe"},
+    {"id": 901, "message": "ESU Alert: Made-up all clear at Test Hall.", "createdAt": "2026-11-28T20:40:00-06:00", "status": "Normal"},
+    {"id": 900, "createdAt": "2026-11-28T20:00:00-06:00", "status": "Severe"}
+  ]
+}
