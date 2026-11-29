@@ -1,0 +1,22 @@
+Authentication-Results: mx.example.edu;
+ dkim=pass (2048-bit key) header.d=alerts.example.edu header.s=sel1;
+ spf=pass smtp.mailfrom=alerts.example.edu
+Authentication-Results: relay.attacker.example; dkim=pass header.d=alerts.example.edu
+Message-ID: <esu-mail-0042@alerts.example.edu>
+Date: Sat, 28 Nov 2026 21:07:00 -0600
+From: ESU Alerts <notify@alerts.example.edu>
+To: campus-safety-signal@example.org
+Subject: ESU Alert
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="b1"
+
+--b1
+Content-Type: text/plain; charset=utf-8
+
+ESU Alert: Made-up fire alarm at Test Hall.
+Evacuate and stay clear of the building.
+--b1
+Content-Type: text/html; charset=utf-8
+
+<p>ESU Alert: Made-up fire alarm at <b>Test Hall</b>.</p><p>Evacuate.</p>
+--b1--
