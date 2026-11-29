@@ -22,7 +22,7 @@ export function CheckingInBadge({
     >
       <Heart size={14} color={accent} fill={accent} />
       <Text className="ml-1.5 text-sm" style={{ color: accent }}>
-        {who} checking in 💛
+        {who} checking in
       </Text>
       <Pressable
         onPress={onPause}

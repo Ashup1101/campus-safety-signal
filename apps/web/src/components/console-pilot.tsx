@@ -18,6 +18,8 @@ const KIND_WORDS: Record<string, string> = {
   notes: "Community notes",
   digests: "Morning digests",
   briefings: "Event-night briefings",
+  push: "Alerts when the app is closed",
+  background_location: "Location while the app is closed",
 };
 const SURVEY_WORDS: Record<string, string> = { signup: "After sign-up", after_alert: "A day after an alert" };
 

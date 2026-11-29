@@ -1,4 +1,4 @@
-import { CircleHelp, Home, Radar } from "lucide-react-native";
+import { CircleCheck, CircleHelp, Home, Phone, Radar } from "lucide-react-native";
 import { Pressable, Text, View } from "react-native";
 import { bandResultText, okResultText, type Band, type BandState, type OkState } from "../shared/api";
 
@@ -59,7 +59,13 @@ export function CheckInCard({
       )}
       {state.ok && state.ok !== "pending" && (
         <View className="flex-row items-center gap-2" accessibilityLiveRegion="polite">
-          <CircleHelp size={16} color={muted} />
+          {state.ok === "ok" ? (
+            <CircleCheck size={16} color={muted} />
+          ) : state.ok === "call_me" ? (
+            <Phone size={16} color={muted} />
+          ) : (
+            <CircleHelp size={16} color={muted} />
+          )}
           <Text className="flex-1 text-sm text-foreground dark:text-foreground-dark">{okResultText(name, state.ok)}</Text>
         </View>
       )}
