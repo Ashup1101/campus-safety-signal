@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Synthetic Atom feed carrying CAP 1.2 alerts for tests: made-up area, codes and text. -->
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:cap="urn:oasis:names:tc:emergency:cap:1.2">
+  <title>Example County warnings</title>
+  <id>urn:example:county:warnings</id>
+  <updated>2026-11-28T21:30:00-06:00</updated>
+  <entry>
+    <id>urn:example:county:warning:1</id>
+    <title>Tornado Warning</title>
+    <updated>2026-11-28T21:30:00-06:00</updated>
+    <summary>Summary text that is not relayed when CAP is present.</summary>
+    <content type="application/cap+xml">
+      <cap:alert>
+        <cap:identifier>county-tw-1</cap:identifier>
+        <cap:sent>2026-11-28T21:29:00-06:00</cap:sent>
+        <cap:status>Actual</cap:status>
+        <cap:msgType>Alert</cap:msgType>
+        <cap:info>
+          <cap:language>en-US</cap:language>
+          <cap:severity>Extreme</cap:severity>
+          <cap:description>A tornado warning is in effect for Example County.</cap:description>
+          <cap:instruction>Move to an interior room on the lowest floor.</cap:instruction>
+          <cap:area><cap:areaDesc>Example County</cap:areaDesc></cap:area>
+        </cap:info>
+      </cap:alert>
+    </content>
+  </entry>
+  <entry>
+    <id>urn:example:county:warning:0</id>
+    <title>Test message</title>
+    <updated>2026-11-28T20:00:00-06:00</updated>
+    <content type="application/cap+xml">
+      <cap:alert>
+        <cap:identifier>county-test-0</cap:identifier>
+        <cap:sent>2026-11-28T20:00:00-06:00</cap:sent>
+        <cap:status>Test</cap:status>
+        <cap:msgType>Alert</cap:msgType>
+        <cap:info><cap:description>Monthly test.</cap:description></cap:info>
+      </cap:alert>
+    </content>
+  </entry>
+</feed>

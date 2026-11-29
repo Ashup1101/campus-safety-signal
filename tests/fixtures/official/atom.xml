@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Synthetic Atom alert feed for tests: made-up university, places and text. -->
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>Example State University Alerts</title>
+  <id>urn:example:esu:alerts</id>
+  <updated>2026-11-28T21:10:00-06:00</updated>
+  <entry>
+    <id>urn:example:esu:alert:7</id>
+    <title>ESU Alert</title>
+    <updated>2026-11-28T21:10:00-06:00</updated>
+    <category term="Emergency"/>
+    <summary type="html">&lt;b&gt;ESU Alert:&lt;/b&gt; Power outage on North Campus.&lt;br/&gt;Use flashlights, not candles.</summary>
+    <link href="https://alerts.example.edu/7"/>
+  </entry>
+</feed>
