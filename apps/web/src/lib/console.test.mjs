@@ -88,3 +88,10 @@ test("campus map: MapLibre order, IU unchanged", async () => {
   assert.deepEqual(mapCenter(esu), [-90.5, 41.5]);
   assert.deepEqual(mapBounds(esu), [-90.6, 41.45, -90.4, 41.55]);
 });
+
+test("campus police name for headings", async () => {
+  const { IU, policeName } = await import("./campus.ts");
+  assert.equal(policeName(IU), "IUPD");
+  assert.equal(policeName({ ...IU, console_title: "Example State demo console", institution: "Example State" }), "Example State");
+  assert.equal(policeName({ ...IU, console_title: "console", institution: "ESU" }), "ESU");
+});
