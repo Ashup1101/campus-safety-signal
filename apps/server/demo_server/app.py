@@ -622,8 +622,9 @@ def create_app(
         return {"enabled": True, **watcher.health.as_dict(), **schedule}
 
     @app.get("/api/campus")
-    def campus_names() -> dict[str, str]:
-        """The campus names the apps show (public: shown before sign-in)."""
+    def campus_names() -> dict[str, object]:
+        """The campus names, look, map area and help links the apps show (public: shown before
+        sign-in)."""
         return campus_config.public()
 
     @app.get("/api/console/sources")

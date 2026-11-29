@@ -111,13 +111,24 @@ def test_missing_file_and_bad_yaml(tmp_path: Path) -> None:
 
 
 def test_public_names_with_and_without_optional_titles(tmp_path: Path) -> None:
-    assert campus.load().public() == {
+    iu = campus.load().public()
+    assert {k: iu[k] for k in ("id", "name", "short_name", "institution", "console_title")} == {
         "id": "iu_bloomington",
         "name": "Indiana University Bloomington",
         "short_name": "IU Bloomington",
         "institution": "IU",
         "console_title": "IUPD demo console",
     }
+    assert iu["theme"] == {"primary": "#9b1c31", "primary_dark": "#e8667a"}
+    assert iu["map"] == {
+        "center": [39.1678, -86.5245],
+        "view": [[39.15, -86.548], [39.188, -86.495]],
+        "service_area": [[39.0, -86.8], [39.4, -86.3]],
+        "campus": {"lat": 39.1702, "lon": -86.5164, "radius_m": 1400},
+    }
+    assert iu["resources"] == [{"label": label, "url": url} for label, url in campus.IU_RESOURCES]
+    shown = str(iu)
+    assert "iu_rave_feed" not in shown and "_env" not in shown and "emergency.iu.edu/rave" in shown
     example = campus.load(write(tmp_path, VALID)).public()
     assert (example["institution"], example["console_title"]) == ("ESU", "ESU demo console")
 
