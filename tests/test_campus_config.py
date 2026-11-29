@@ -138,3 +138,59 @@ def test_vendor_credential_header_and_env_go_together(tmp_path: Path) -> None:
     del vendor["params"]["auth_header"]
     with pytest.raises(campus.CampusConfigError, match=r"mapping\.sent_at"):
         campus.load(write(tmp_path, {**VALID, "alert_sources": [vendor]}))
+
+
+def test_iu_look_and_map_are_todays_values() -> None:
+    config = campus.load()
+    assert (config.theme.primary, config.theme.primary_dark) == ("#9b1c31", "#e8667a")
+    assert config.map.center == (39.1678, -86.5245)
+    assert config.map.view == ((39.15, -86.548), (39.188, -86.495))
+    assert config.map.serves(39.17, -86.52) and not config.map.serves(41.88, -87.63)
+    assert config.map.campus.radius_m == 1400
+
+
+def test_look_and_map_default_to_iu(tmp_path: Path) -> None:
+    config = campus.load(write(tmp_path, VALID))
+    assert config.theme.primary == "#9b1c31"
+    assert config.map.service_area == ((39.0, -86.8), (39.4, -86.3))
+
+
+ELSEWHERE = {
+    "center": [41.5, -90.5],
+    "view": [[41.45, -90.6], [41.55, -90.4]],
+    "service_area": [[41.3, -90.8], [41.7, -90.2]],
+    "campus": {"lat": 41.5, "lon": -90.5, "radius_m": 900},
+}
+
+
+def test_another_campus_look_and_map(tmp_path: Path) -> None:
+    data = {**VALID, "theme": {"primary": "#1F4E79"}, "map": ELSEWHERE}
+    config = campus.load(write(tmp_path, data))
+    assert config.theme.primary == "#1f4e79" and config.theme.primary_dark == "#e8667a"
+    assert config.map.serves(41.5, -90.5) and not config.map.serves(39.17, -86.52)
+
+
+@pytest.mark.parametrize(
+    ("change", "field"),
+    [
+        ({"theme": {"primary": "crimson"}}, "theme.primary"),
+        ({"theme": {"primary": "#f0e0d0"}}, "theme.primary"),  # cream text on cream: unreadable
+        ({"theme": {"primary_dark": "#202020"}}, "theme.primary_dark"),  # ink text on near-black
+        ({"theme": {"accent": "#000000"}}, "theme.accent"),
+        ({"map": {**ELSEWHERE, "center": [41.6, -90.5]}}, "map.center"),
+        ({"map": {**ELSEWHERE, "view": [[41.0, -90.6], [41.55, -90.4]]}}, "map.view"),
+        ({"map": {**ELSEWHERE, "view": [[41.55, -90.4], [41.45, -90.6]]}}, "map.view"),
+        ({"map": {**ELSEWHERE, "campus": {"lat": 41.5, "lon": -90.5, "radius_m": 50}}}, "radius_m"),
+        (
+            {"map": {**ELSEWHERE, "campus": {"lat": 41.69, "lon": -90.5, "radius_m": 4000}}},
+            "map.campus",
+        ),
+        ({"map": {**ELSEWHERE, "center": [141.5, -90.5]}}, "map.center"),
+        ({"map": {"zoom": 14}}, "map.zoom"),
+    ],
+)
+def test_bad_look_or_map_names_the_field(
+    tmp_path: Path, change: dict[str, Any], field: str
+) -> None:
+    with pytest.raises(campus.CampusConfigError, match=field.replace(".", r"\.")):
+        campus.load(write(tmp_path, {**VALID, **change}))

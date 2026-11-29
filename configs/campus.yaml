@@ -7,6 +7,18 @@ short_name: IU Bloomington
 institution: IU  # "Not an official IU service"
 console_title: IUPD demo console
 timezone: America/Indiana/Indianapolis
+# Brand colors (identity only; live alerts are marked by structure and words, never by color).
+# Text on them must stay readable: contrast at least 4.5:1 (checked at start-up).
+theme:
+  primary: "#9b1c31"       # light mode, cream text on it
+  primary_dark: "#e8667a"  # dark mode, ink text on it
+# Where the map opens, where watch zones and "check my area" work, and the campus circle.
+# Points are [latitude, longitude]; boxes are [[south, west], [north, east]].
+map:
+  center: [39.1678, -86.5245]
+  view: [[39.15, -86.548], [39.188, -86.495]]
+  service_area: [[39.0, -86.8], [39.4, -86.3]]
+  campus: {lat: 39.1702, lon: -86.5164, radius_m: 1400}
 alert_sources:
   # IU Notify alerts, as IU publishes them on its public alert page (all IU campuses on one page).
   - name: iu_rave_feed
