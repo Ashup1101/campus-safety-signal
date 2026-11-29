@@ -1,7 +1,8 @@
 """Alert threads: one card per incident.
 
 The first alert of a source opens a thread; later alerts from that source join it while its last
-update is under THREAD_GAP old; the source's all-clear word ("Normal") closes it. An all-clear with
+update is under THREAD_GAP old; the source's own all-clear word closes it (Rave "Normal", CAP
+"Cancel", or the words set in the campus config). An all-clear with
 no open thread opens and closes its own. Each replay run is its own source (external ids look like
 "<replay>:<run>#<step>"), so two plays of one night never share a card.
 """
@@ -13,7 +14,6 @@ from datetime import datetime, timedelta
 from campus_safety.official.alerts import OfficialAlert
 
 THREAD_GAP = timedelta(hours=6)
-ALL_CLEAR = "normal"
 
 
 @dataclass
@@ -29,7 +29,8 @@ def thread_key(alert: OfficialAlert) -> str:
 
 
 def closes(alert: OfficialAlert) -> bool:
-    return alert.status.strip().lower() == ALL_CLEAR
+    status = alert.status.strip().lower()
+    return any(status == word.strip().lower() for word in alert.all_clear_words)
 
 
 class Threads:
