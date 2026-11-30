@@ -102,13 +102,22 @@ class WebhookSource(QueueSource):
         test_only: bool = False,
         all_clear_words: tuple[str, ...] = (),
         clock: Callable[[], float] = time.time,
+        known: Callable[[str], bool] | None = None,
     ) -> None:
         super().__init__(name, "webhook")
+        # Ids this source already sent that the alerts store kept (survives a restart).
+        self.known = known
         self._secrets = tuple(secrets)
         self.test_only, self.all_clear_words = test_only, all_clear_words
         self._clock = clock
         self._seen: OrderedDict[str, None] = OrderedDict()
         self.health = Health()
+
+    def _remember(self, alert_id: str) -> None:
+        self._seen[alert_id] = None
+        self._seen.move_to_end(alert_id)
+        if len(self._seen) > REMEMBERED_IDS:
+            self._seen.popitem(last=False)
 
     def _now(self) -> datetime:
         return datetime.fromtimestamp(self._clock(), UTC)
@@ -129,8 +138,8 @@ class WebhookSource(QueueSource):
         if not verify(self._secrets, timestamp, body, signature, self._clock()):
             raise Rejected(401, "bad signature")
         alert_id, text, sent_at, status, test = _payload(body)
-        if alert_id in self._seen:
-            self._seen.move_to_end(alert_id)
+        if alert_id in self._seen or (self.known is not None and self.known(alert_id)):
+            self._remember(alert_id)
             return DUPLICATE
         item = Item(alert_id, text, sent_at, status or "Alert", exercise=test)
         try:
@@ -143,9 +152,7 @@ class WebhookSource(QueueSource):
             )
         except TooLongError as e:
             raise Rejected(422, "too_long") from e
-        self._seen[alert_id] = None
-        if len(self._seen) > REMEMBERED_IDS:
-            self._seen.popitem(last=False)
+        self._remember(alert_id)
         now = self._now()
         self.health.checked(now)
         self.health.last_changed = now
