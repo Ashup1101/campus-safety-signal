@@ -574,7 +574,12 @@ class Hub:
             key = f"push:{kind}:{incident_id}:{digest}"
             data = {"thread_id": thread_id}
             await asyncio.to_thread(
-                self.push.deliver, key, list(recipients), draft.title, draft.body, data
+                self.push.deliver,
+                key,
+                [a for a in recipients if a not in self.store.muted("emergency")],
+                draft.title,
+                draft.body,
+                data,
             )
         return True
 
@@ -613,10 +618,13 @@ class Hub:
             await self._close_thread(thread_id)
         log.info("%s alert sent to %d devices", alert.kind, len(targets))
         if self.push is not None:  # closed apps get the same words, right after the socket relay
+            muted = self.store.muted(alert.alert_kind)  # the in-app list still shows it to them
             family = [
                 a.id
                 for a in self.store.accounts()
-                if a.role in ("student", "parent") and (a.is_test or not alert.test_only)
+                if a.role in ("student", "parent")
+                and (a.is_test or not alert.test_only)
+                and a.id not in muted
             ]
             who = self.institution
             title = f"{who} all-clear" if closed else f"Official {who} alert"

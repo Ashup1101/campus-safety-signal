@@ -1065,6 +1065,14 @@ class Store:
         return found
 
     @_locked
+    def muted(self, kind: str) -> set[str]:
+        """Accounts that turned pushes off for this kind."""
+        rows = self._db.execute(
+            "select account_id from notification_prefs where kind = ? and push = 0", (kind,)
+        ).fetchall()
+        return {str(row[0]) for row in rows}
+
+    @_locked
     def set_notification_prefs(self, account_id: str, prefs: dict[str, bool]) -> None:
         sql = upsert_sql(
             "notification_prefs", ("account_id", "kind", "push"), ("account_id", "kind")

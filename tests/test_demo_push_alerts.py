@@ -199,3 +199,15 @@ def test_push_titles_use_the_campus_institution(store: Store) -> None:
     titles = [m.title for m in fake.sent]
     assert titles.count("Official Example State alert") == 4
     assert titles.count("Example State all-clear") == 4
+
+
+def test_muted_kinds_get_no_push_but_the_rest_do(store: Store) -> None:
+    hub, fake = hub_with_push(store)
+    store.set_notification_prefs("student_sam", {"drill": False})
+    asyncio.run(hub.publish(alert(test_only=True)))
+    reached = {m.to for m in fake.sent}
+    assert phone("studentsam") not in reached and phone("parentmom") in reached
+    fake.sent.clear()
+    store.set_notification_prefs("student_sam", {"drill": True, "emergency": False})
+    asyncio.run(hub.publish(alert(test_only=True, text="DRILL: Another.")))
+    assert phone("studentsam") in {m.to for m in fake.sent}  # drills are their own kind
