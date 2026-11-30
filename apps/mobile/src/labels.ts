@@ -16,8 +16,8 @@ function meters(a: LabelPoint, b: LabelPoint): number {
 }
 
 /** The labels to show: in id order, a label is kept only if no kept label is within minMeters. At
- * the app's default zoom, 120 m is about the width of one label. */
-export function thinLabels<T extends LabelPoint>(points: T[], minMeters = 120): T[] {
+ * the app's default zoom one "High" pill is about 130 m wide, so 200 m leaves a clear gap. */
+export function thinLabels<T extends LabelPoint>(points: T[], minMeters = 200): T[] {
   const kept: T[] = [];
   for (const point of [...points].sort((a, b) => a.id.localeCompare(b.id))) {
     if (kept.every((other) => meters(point, other) >= minMeters)) kept.push(point);
