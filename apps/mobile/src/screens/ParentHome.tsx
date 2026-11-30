@@ -5,6 +5,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { ActivityMap } from "../components/ActivityMap";
 import { AlertPopup, shownAlerts } from "../components/AlertPopup";
 import { popupFor } from "../popup";
+import { prefsFrom } from "../notificationChoices";
 import { EmergencyContacts } from "../components/EmergencyContacts";
 import { WhatToDoButton, WhatToDoSheet } from "../components/WhatToDo";
 import { AlertBanner, ThreadCard } from "../components/AlertCard";
@@ -68,6 +69,10 @@ export function ParentHome({
   const [chosen, setChosen] = useState<TimeWindow | null>(null);
   // The live alert pop-up: on a new live alert, and on opening the app during one (once per message).
   const [popupId, setPopupId] = useState<string | null>(null);
+  const [showNotes, setShowNotes] = useState(true); // Settings → Notifications → notes
+  useEffect(() => {
+    if (popupId) api<unknown>("/api/notification-prefs", token).then((f) => setShowNotes(prefsFrom(f).notes), () => {});
+  }, [popupId, token]);
   useEffect(() => {
     if (popupId) return;
     const next = popupFor(threadsOf(alerts, Date.now()), shownAlerts);
@@ -193,7 +198,7 @@ export function ParentHome({
           setPopupId(null);
         }}
         notes={
-          popupThread && (
+          popupThread && showNotes && (
             <CommunityNotes
               token={token}
               threadId={popupThread.id}

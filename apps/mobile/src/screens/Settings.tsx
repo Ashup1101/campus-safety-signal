@@ -6,6 +6,7 @@ import { api, apiSend, type Session } from "../client";
 import { Ask, Resources } from "../components/AskAndResources";
 import { HomeAndCheckIns } from "../components/HomeAndCheckIns";
 import { LocationPermission } from "../components/LocationPermission";
+import { NotificationChoices } from "../components/NotificationChoices";
 import { PhoneAlerts } from "../components/PhoneAlerts";
 import { YourChoices } from "../components/YourChoices";
 import { ZonesEditor } from "../components/ZonesEditor";
@@ -200,6 +201,9 @@ export function Settings({
         )}
         <Section title="Alerts on this phone">
           <PhoneAlerts token={token} />
+        </Section>
+        <Section title="Notifications">
+          <NotificationChoices token={token} />
         </Section>
         <Section title="Your choices">
           <YourChoices token={token} role={parent ? "parent" : "student"} />
