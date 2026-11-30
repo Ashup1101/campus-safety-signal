@@ -1,4 +1,4 @@
-// The pop-up opens once per alert message, newest live thread first; drills for test accounts only.
+// The pop-up opens once per alert message, newest live thread first.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { popupFor } from "./popup.ts";
@@ -19,8 +19,7 @@ const alert = (id, thread_id, minutesAgo, extra = {}) => ({
   area: [],
   ...extra,
 });
-const pick = (alerts, seen = [], isTest = false) =>
-  popupFor(threadsOf(alerts, NOW), new Set(seen), isTest)?.latest.id ?? null;
+const pick = (alerts, seen = []) => popupFor(threadsOf(alerts, NOW), new Set(seen))?.latest.id ?? null;
 
 test("newest live official thread, once per message; an update opens it again", () => {
   const alerts = [alert("a1", "t1", 30), alert("b1", "t2", 10)];
@@ -36,8 +35,6 @@ test("never for an all-clear, a quiet thread, or a reconstruction", () => {
   assert.equal(pick([alert("r1", "t1", 5, { verification: "reconstruction" })]), null);
 });
 
-test("drills open only for test accounts", () => {
-  const drill = [alert("d1", "t1", 5, { verification: "drill" })];
-  assert.equal(pick(drill, [], false), null);
-  assert.equal(pick(drill, [], true), "d1");
+test("a drill opens it too (the server sends drills to test accounts only)", () => {
+  assert.equal(pick([alert("d1", "t1", 5, { verification: "drill" })]), "d1");
 });
