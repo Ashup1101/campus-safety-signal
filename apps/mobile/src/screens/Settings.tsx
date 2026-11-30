@@ -4,6 +4,7 @@ import { Pressable, ScrollView, Text, TextInput, View, useColorScheme } from "re
 import { SafeAreaView } from "react-native-safe-area-context";
 import { api, apiSend, type Session } from "../client";
 import { Ask, Resources } from "../components/AskAndResources";
+import { Feedback } from "../components/Feedback";
 import { HomeAndCheckIns } from "../components/HomeAndCheckIns";
 import { LocationPermission } from "../components/LocationPermission";
 import { NotificationChoices } from "../components/NotificationChoices";
@@ -215,6 +216,9 @@ export function Settings({
           <Resources />
           <WhatToDoButton dark={dark} onPress={() => setGuide(true)} />
           <WhatToDoSheet visible={guide} dark={dark} onClose={() => setGuide(false)} />
+        </Section>
+        <Section title="Send feedback">
+          <Feedback token={token} />
         </Section>
         <Section title="Watch zones">
           <ZonesEditor token={token} zoneColor={tokens.zone[dark ? "dark" : "light"]} />
