@@ -371,7 +371,7 @@ export function ConsoleView({ session }: { session: Session }) {
         token={token}
         dark={dark}
         overview={
-          <div className="grid gap-4 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Card>
           <CardHeader>
             <CardTitle>Drill</CardTitle>
