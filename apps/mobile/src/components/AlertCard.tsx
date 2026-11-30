@@ -8,6 +8,7 @@ import {
   ShieldCheck,
   X,
 } from "lucide-react-native";
+import { areaCaption } from "../areaCaption";
 import { brandColor } from "../campus";
 import { useCampus } from "../client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -77,26 +78,31 @@ function LiveDot({ color }: { color: string }) {
 function AreaSketch({ features, area, accent, faint }: { features: SegmentFeature[]; area: string[]; accent: string; faint: string }) {
   const paths = areaSketch(features, area, 240, 120);
   if (paths.length === 0) return null;
-  const streets = areaStreets(features, area).join(", ");
+  const streets = areaCaption(areaStreets(features, area));
   return (
     <View className="mt-3">
       <View className="overflow-hidden rounded-lg bg-background/60 dark:bg-background-dark/60">
-        <Svg width="100%" height={96} viewBox="0 0 240 120">
+        <Svg width="100%" height={136} viewBox="0 0 240 120" accessibilityLabel={`Sketch of the area: ${streets}`}>
+          {paths
+            .filter((p) => p.inArea)
+            .map((p) => (
+              <Path key={`${p.id}-halo`} d={p.d} fill="none" stroke={accent} strokeOpacity={0.22} strokeWidth={14} strokeLinecap="round" strokeLinejoin="round" />
+            ))}
           {paths.map((p) => (
             <Path
               key={p.id}
               d={p.d}
               fill="none"
               stroke={p.inArea ? accent : faint}
-              strokeOpacity={p.inArea ? 1 : 0.45}
-              strokeWidth={p.inArea ? 5 : 2.5}
+              strokeOpacity={p.inArea ? 1 : 0.4}
+              strokeWidth={p.inArea ? 6 : 2}
               strokeLinecap="round"
               strokeLinejoin="round"
             />
           ))}
         </Svg>
       </View>
-      <Text className="mt-1 text-xs text-muted-foreground dark:text-muted-foreground-dark">
+      <Text className="mt-1 text-sm text-muted-foreground dark:text-muted-foreground-dark">
         Area named in the alert: {streets}
       </Text>
     </View>
