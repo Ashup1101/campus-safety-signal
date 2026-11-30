@@ -146,6 +146,12 @@ create table if not exists settings (
     key text primary key,
     value text not null
 );
+create table if not exists notification_prefs (
+    account_id text not null references accounts (id),
+    kind text not null,
+    push integer not null,
+    primary key (account_id, kind)
+);
 create table if not exists consents (
     account_id text not null references accounts (id),
     kind text not null,
@@ -264,6 +270,7 @@ class Activity:
 
 
 log = logging.getLogger(__name__)
+NOTIFICATION_KINDS = ("emergency", "weather", "drill", "notes", "briefings")
 CONNECT_WAITS = (1, 2, 4, 8, 15)  # seconds between start-up attempts on Postgres
 DATABASE_UNAVAILABLE = (
     "Can't reach the database (is the Supabase project paused?). Started again, the server will"
@@ -1048,6 +1055,26 @@ class Store:
             )
 
     @_locked
+    def notification_prefs(self, account_id: str) -> dict[str, bool]:
+        """Push on/off per kind; every kind defaults to on."""
+        found = dict.fromkeys(NOTIFICATION_KINDS, True)
+        rows = self._db.execute(
+            "select kind, push from notification_prefs where account_id = ?", (account_id,)
+        ).fetchall()
+        found.update({str(kind): bool(push) for kind, push in rows if kind in found})
+        return found
+
+    @_locked
+    def set_notification_prefs(self, account_id: str, prefs: dict[str, bool]) -> None:
+        sql = upsert_sql(
+            "notification_prefs", ("account_id", "kind", "push"), ("account_id", "kind")
+        )
+        with self._db:
+            for kind, push in prefs.items():
+                if kind in NOTIFICATION_KINDS:
+                    self._db.execute(sql, (account_id, kind, int(push)))
+
+    @_locked
     def has_alert(self, source: str, external_id: str) -> bool:
         """Whether this source already sent an alert with this id (read only; never the text)."""
         row = self._db.execute(
@@ -1292,6 +1319,7 @@ class Store:
                 "outbox",
                 "push_log",
                 "devices",
+                "notification_prefs",
             ):
                 self._db.execute(f"delete from {table} where account_id = ?", (account.id,))  # noqa: S608 (fixed names)
             pattern = "%" + re.sub(r"([\\%_])", r"\\\1", account.id) + "%"
