@@ -4,7 +4,8 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { layers, namedFlavor } from "@protomaps/basemaps";
 import type { ExpressionSpecification, GeoJSONSource, Map as MapLibre, StyleSpecification } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
-import { IU, mapBounds, mapCenter } from "@/lib/campus";
+import { mapBounds, mapCenter } from "@/lib/campus";
+import { IU } from "@/shared/campus";
 import { SERVER, color, tokens } from "@/lib/client";
 import {
   levelFor,

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { IU, withDefaults, type Campus } from "./campus";
+import { IU, withDefaults, type Campus } from "./shared/campus";
 import type { Account, ClientMessage, ServerMessage } from "./shared/api";
 
 // The iPhone Simulator shares the Mac's network. The demo server listens on 127.0.0.1 only, and the

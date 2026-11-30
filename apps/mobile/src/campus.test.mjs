@@ -1,7 +1,8 @@
 // The campus look in the app: IU first, a campus's own colors and map, nothing unsafe. Made-up campus.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { IU, brandColor, campusArea, region, themeVars, withDefaults } from "./campus.ts";
+import { brandColor, campusArea, region, themeVars } from "./campus.ts";
+import { IU, withDefaults } from "./shared/campus.ts";
 
 const ESU = {
   ...IU,
