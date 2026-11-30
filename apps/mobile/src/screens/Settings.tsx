@@ -9,6 +9,7 @@ import { LocationPermission } from "../components/LocationPermission";
 import { PhoneAlerts } from "../components/PhoneAlerts";
 import { YourChoices } from "../components/YourChoices";
 import { ZonesEditor } from "../components/ZonesEditor";
+import { WhatToDoButton, WhatToDoSheet } from "../components/WhatToDo";
 import tokens from "../shared/tokens.json";
 
 interface Invite {
@@ -76,6 +77,7 @@ export function Settings({
   const [own, setOwn] = useState("");
   const [note, setNote] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const [guide, setGuide] = useState(false);
   const deleteMe = async () => {
     const response = await apiSend("/api/me", token, "DELETE");
     if (response.status === 204) onDeleted();
@@ -205,8 +207,10 @@ export function Settings({
         <Section title="Ask about past incidents">
           <Ask token={token} />
         </Section>
-        <Section title="Resources">
+        <Section title="Help">
           <Resources />
+          <WhatToDoButton dark={dark} onPress={() => setGuide(true)} />
+          <WhatToDoSheet visible={guide} dark={dark} onClose={() => setGuide(false)} />
         </Section>
         <Section title="Watch zones">
           <ZonesEditor token={token} zoneColor={tokens.zone[dark ? "dark" : "light"]} />
