@@ -84,23 +84,6 @@ export function ActivityMap({
           </Fragment>
         ));
       })}
-      {thinLabels(
-        features
-          .filter((feature) => levelFor(feature, window).level === "high")
-          .map((feature) => ({ id: feature.id, feature, ...middle(feature) })),
-      ).map(({ feature, latitude, longitude }) => (
-          <Marker
-            key={`${feature.id}-label`}
-            coordinate={{ latitude, longitude }}
-            anchor={{ x: 0.5, y: 1.2 }}
-            tracksViewChanges={false}
-            onPress={() => onSelect(feature)}
-          >
-            <View className="rounded-full px-2 py-0.5" style={{ backgroundColor: tokens.activity.high[tone] }}>
-              <Text className="text-xs font-semibold text-white">{tokens.activity.high.label}</Text>
-            </View>
-          </Marker>
-        ))}
       {(points?.features ?? []).slice(0, MAX_DOTS).map((p, i) => (
         <Marker
           key={`${p.properties.day}-${p.properties.precision}-${p.geometry.coordinates.join(",")}-${i}`}
@@ -126,6 +109,25 @@ export function ActivityMap({
             title={`${s.name}, sharing now`}
             pinColor={tokens.student[tone]}
           />
+        ))}
+      {/* Labels last, so incident dots never cover their text. */}
+      {thinLabels(
+        features
+          .filter((feature) => levelFor(feature, window).level === "high")
+          .map((feature) => ({ id: feature.id, feature, ...middle(feature) })),
+      ).map(({ feature, latitude, longitude }) => (
+          <Marker
+            key={`${feature.id}-label`}
+            coordinate={{ latitude, longitude }}
+            anchor={{ x: 0.5, y: 1.2 }}
+            zIndex={10} // above incident dots (iOS orders markers by zIndex, not by drawing order)
+            tracksViewChanges={false}
+            onPress={() => onSelect(feature)}
+          >
+            <View className="rounded-full px-2 py-0.5" style={{ backgroundColor: tokens.activity.high[tone] }}>
+              <Text className="text-xs font-semibold text-white">{tokens.activity.high.label}</Text>
+            </View>
+          </Marker>
         ))}
     </MapView>
   );

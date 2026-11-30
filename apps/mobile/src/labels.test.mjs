@@ -5,6 +5,11 @@ import { thinLabels } from "./labels.ts";
 
 const at = (id, latitude, longitude) => ({ id, latitude, longitude });
 
+test("labels closer than one pill width plus a gap share one", () => {
+  const kept = thinLabels([at("a", 39.1666, -86.5300), at("b", 39.1674, -86.5290)]); // about 125 m apart
+  assert.deepEqual(kept.map((p) => p.id), ["a"]);
+});
+
 test("close labels share one, far labels stay", () => {
   const kept = thinLabels([at("kirkwood_400", 39.1666, -86.5300), at("kirkwood_500", 39.1666, -86.5295), at("tenth_100", 39.1720, -86.5200)]);
   assert.deepEqual(kept.map((p) => p.id), ["kirkwood_400", "tenth_100"]); // 43 m apart -> one label
