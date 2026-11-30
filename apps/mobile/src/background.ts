@@ -7,7 +7,7 @@ import * as SecureStore from "expo-secure-store";
 import * as TaskManager from "expo-task-manager";
 import { SERVER } from "./client";
 import { highSegmentHere } from "./geo";
-import { onLocation, start, stop, type Home, type SessionEvent, type SessionKind, type SessionState } from "./session";
+import { runBatch, start, startNote, stop, type Home, type SessionEvent, type SessionKind, type SessionState } from "./session";
 import type { SegmentFeature, TimeWindow } from "./shared/api";
 
 export const TASK = "campus-safety-session";
@@ -41,13 +41,10 @@ TaskManager.defineTask<{ locations: Location.LocationObject[] }>(TASK, async ({ 
   const battery = await Battery.getBatteryLevelAsync().catch(() => -1);
   const busyAt = (p: { lat: number; lon: number }) =>
     highSegmentHere(p, busy.features, busy.windows)?.feature.properties.id ?? null;
-  for (const location of data.locations) {
-    const point = { lat: location.coords.latitude, lon: location.coords.longitude };
-    const result = onLocation(state, point, location.timestamp, battery, busyAt);
-    state = result.state;
-    for (const event of result.events) await send(token, state.id, event);
-    if (state.ended) break;
-  }
+  const points = data.locations.map((l) => ({ lat: l.coords.latitude, lon: l.coords.longitude, at: l.timestamp }));
+  const result = runBatch(state, points, battery, busyAt);
+  state = result.state;
+  for (const event of result.events) await send(token, state.id, event);
   if (state.ended) await finish();
   else await SecureStore.setItemAsync(STATE, JSON.stringify(state));
 });
@@ -64,13 +61,11 @@ export async function startSession(
   features: SegmentFeature[],
   windows: TimeWindow[],
 ): Promise<string | null> {
-  if (!(await TaskManager.isAvailableAsync())) {
-    return "Expo Go cannot do this with the app closed; it keeps working while the app is open.";
-  }
-  if (!(await Location.requestForegroundPermissionsAsync()).granted) return "Location is off for this app.";
-  if (!(await Location.requestBackgroundPermissionsAsync()).granted) {
-    return 'Without "Always" location this works only while the app is open.';
-  }
+  const available = await TaskManager.isAvailableAsync();
+  const foreground = available && (await Location.requestForegroundPermissionsAsync()).granted;
+  const background = foreground && (await Location.requestBackgroundPermissionsAsync()).granted;
+  const note = startNote({ available, foreground, background });
+  if (note) return note;
   busy = { features, windows };
   const state = start(newId(), kind, Date.now(), home);
   await SecureStore.setItemAsync(TOKEN, sessionToken);

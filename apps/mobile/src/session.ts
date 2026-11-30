@@ -70,3 +70,29 @@ export function onLocation(
 export function stop(state: SessionState): { state: SessionState; events: SessionEvent[] } {
   return state.ended ? { state, events: [] } : end(state, "turned_off", []);
 }
+
+/** One batch of location updates from iOS: the rules run per point, oldest first, and stop at the
+ * point that ends the session. Returns the new state and every event to send. */
+export function runBatch(
+  state: SessionState,
+  points: { lat: number; lon: number; at: number }[],
+  battery: number,
+  busyAt: (p: { lat: number; lon: number }) => string | null,
+): { state: SessionState; events: SessionEvent[] } {
+  const events: SessionEvent[] = [];
+  for (const point of points) {
+    const result = onLocation(state, { lat: point.lat, lon: point.lon }, point.at, battery, busyAt);
+    state = result.state;
+    events.push(...result.events);
+    if (state.ended) break;
+  }
+  return { state, events };
+}
+
+/** Why a background session cannot start, in plain words (null = it can). Checked in this order. */
+export function startNote(can: { available: boolean; foreground: boolean; background: boolean }): string | null {
+  if (!can.available) return "Expo Go cannot do this with the app closed; it keeps working while the app is open.";
+  if (!can.foreground) return "Location is off for this app.";
+  if (!can.background) return 'Without "Always" location this works only while the app is open.';
+  return null;
+}
