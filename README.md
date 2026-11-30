@@ -66,9 +66,21 @@ is a fictional campus with one source of each kind; it runs end to end in the te
    allowlist plus DKIM pass) and `vendor_api` (a JSON alert list read through dotted-path
    field mappings). `test_only: true` keeps a source on test accounts while you try it.
 3. Secrets are never written in the file: each `*_env` param names an environment variable.
-4. Check it: `uv run alerts sources check --config <file>` (lists sources, names missing
-   secrets, never prints their values); `--fetch-once <name>` reads one source without sending.
-5. Run the demo with it: `CAMPUS_CONFIG=<file> make demo`. Pollers start only when live feeds are
+4. Give it its own look and place (all optional; IU's values are the defaults):
+   - `institution` and `console_title`: the words in "Not an official … service", push titles and
+     the console heading.
+   - `theme.primary` / `theme.primary_dark`: brand color for light and dark mode. Text on it must
+     stay readable (contrast at least 4.5:1, checked at start-up). Live alerts never rely on color.
+   - `map.center`, `map.view`, `map.service_area`, `map.campus`: where the map opens, where watch
+     zones and "check my area" work, and the campus circle (`[latitude, longitude]` points).
+   - `event_nights`: the campus's event-night calendar (same format as `configs/events.yaml`);
+     late nights and event nights follow the campus `timezone`.
+   - `resources`: up to 8 help links shown in the app (https only).
+   University logos are never used. The apps read all of this from `GET /api/campus`.
+5. Check it: `uv run alerts sources check --config <file>` (lists sources, names missing
+   secrets, never prints their values, shows the colors with their contrast and the map area);
+   `--fetch-once <name>` reads one source without sending.
+6. Run the demo with it: `CAMPUS_CONFIG=<file> make demo`. Pollers start only when live feeds are
    on (the default for `make demo`; `DEMO_LIVE_FEED=0` turns them off). The console Health data at
    `/api/console/sources` shows each source's status.
 
