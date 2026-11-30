@@ -176,3 +176,12 @@ def test_a_test_only_page_source_reaches_test_accounts_only() -> None:
     asyncio.run(source.poll())
     (alert,) = asyncio.run(source.poll())
     assert (alert.verification, alert.test_only) == ("drill", True)
+
+
+def test_page_times_are_read_in_the_campus_time_zone() -> None:
+    from zoneinfo import ZoneInfo
+
+    (alert,) = rave.parse_feed(feed(OLD), ZoneInfo("America/Chicago"))
+    assert alert.sent_at.isoformat() == "2026-10-03T21:05:00-05:00"
+    (iu,) = rave.parse_feed(feed(OLD))
+    assert iu.sent_at.isoformat() == "2026-10-03T21:05:00-04:00"  # IU unchanged
