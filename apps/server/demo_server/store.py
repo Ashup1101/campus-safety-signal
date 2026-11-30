@@ -90,7 +90,8 @@ create table if not exists alerts (
     stored_text text not null,
     link text,
     thread_id text,
-    external_id text
+    external_id text,
+    category text
 );
 create table if not exists deliveries (
     alert_id text not null references alerts (id),
@@ -348,6 +349,8 @@ class Store:
             self._db.execute(
                 "create index if not exists alerts_external on alerts (source, external_id)"
             )
+            if "category" not in columns:  # v19: emergency | weather | drill (null on old rows)
+                self._db.execute("alter table alerts add column category text")
 
     def _add_account_columns(self) -> None:
         """Databases from before sign-up: add email and self_service; old rows keep working."""
@@ -1025,8 +1028,8 @@ class Store:
         with self._db:
             self._db.execute(
                 "insert into alerts (id, source, kind, status, verification, test_only,"
-                " official_at, received_at, stored_text, link, thread_id, external_id)"
-                " values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                " official_at, received_at, stored_text, link, thread_id, external_id, category)"
+                " values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     alert_id,
                     alert.source,
@@ -1040,6 +1043,7 @@ class Store:
                     alert.link,
                     thread_id,
                     alert.external_id,
+                    alert.alert_kind,
                 ),
             )
 

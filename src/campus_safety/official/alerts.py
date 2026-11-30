@@ -10,6 +10,8 @@ from typing import Literal, Protocol
 
 SourceKind = Literal["web_page", "email", "cap_rss", "webhook", "vendor_api", "drill", "replay"]
 Verification = Literal["official", "drill", "reconstruction"]
+Category = Literal["emergency", "weather"]
+AlertKind = Literal["emergency", "weather", "drill"]
 
 
 @dataclass(frozen=True)
@@ -24,11 +26,18 @@ class OfficialAlert:
     link: str | None = None
     # The source's own all-clear status words; only these close a thread (never inferred from text).
     all_clear_words: tuple[str, ...] = ("Normal",)
+    category: Category = "emergency"  # the source's kind of alert (a weather feed says "weather")
 
     @property
     def test_only(self) -> bool:
         """Drills and reconstructions reach test accounts only."""
         return self.verification != "official"
+
+    @property
+    def alert_kind(self) -> AlertKind:
+        """What people choose notifications by: drills/tests/replays are "drill"; official alerts
+        keep their source's category."""
+        return "drill" if self.test_only else self.category
 
 
 class OfficialAlertSource(Protocol):

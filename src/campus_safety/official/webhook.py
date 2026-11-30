@@ -16,7 +16,7 @@ from collections import OrderedDict
 from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 
-from campus_safety.official.alerts import QueueSource
+from campus_safety.official.alerts import Category, QueueSource
 from campus_safety.official.common import Health, Item, TooLongError, to_alert
 
 MAX_SKEW_SECONDS = 300
@@ -103,10 +103,12 @@ class WebhookSource(QueueSource):
         all_clear_words: tuple[str, ...] = (),
         clock: Callable[[], float] = time.time,
         known: Callable[[str], bool] | None = None,
+        category: Category = "emergency",
     ) -> None:
         super().__init__(name, "webhook")
         # Ids this source already sent that the alerts store kept (survives a restart).
         self.known = known
+        self.category: Category = category
         self._secrets = tuple(secrets)
         self.test_only, self.all_clear_words = test_only, all_clear_words
         self._clock = clock
@@ -149,6 +151,7 @@ class WebhookSource(QueueSource):
                 kind=self.kind,
                 all_clear_words=self.all_clear_words,
                 test_only=self.test_only,
+                category=self.category,
             )
         except TooLongError as e:
             raise Rejected(422, "too_long") from e
