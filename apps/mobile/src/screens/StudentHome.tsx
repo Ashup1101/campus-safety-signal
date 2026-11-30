@@ -6,6 +6,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, Text, View, useColorScheme } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ActivityMap } from "../components/ActivityMap";
+import { AlertPopup, shownAlerts } from "../components/AlertPopup";
+import { popupFor } from "../popup";
 import { EmergencyContacts } from "../components/EmergencyContacts";
 import { WhatToDoButton, WhatToDoSheet } from "../components/WhatToDo";
 import { AlertBanner, CheckInControls, ThreadCard } from "../components/AlertCard";
@@ -145,6 +147,16 @@ export function StudentHome({
     return () => clearInterval(timer);
   }, []);
   const lastHeadsUp = useRef<string | null>(null);
+  // The live alert pop-up: on a new live alert, and on opening the app during one (once per message).
+  const [popupId, setPopupId] = useState<string | null>(null);
+  useEffect(() => {
+    if (popupId) return;
+    const next = popupFor(threadsOf(alerts, Date.now()), shownAlerts);
+    if (next) {
+      shownAlerts.add(next.latest.id);
+      setPopupId(next.id);
+    }
+  }, [alerts, popupId]);
 
   useEffect(() => {
     let live = true;
@@ -332,6 +344,7 @@ export function StudentHome({
     picked ?? (clock?.windows.includes("event_night") ? "event_night" : (clock?.windows[0] ?? "late_night"));
   const windowLabel = window === "tonight" ? "Tonight" : window === "late_night" ? "Late nights" : "Event nights";
   const threads = threadsOf(alerts, now);
+  const popupThread = threads.find((t) => t.id === popupId) ?? null;
   const tonight = tonightOf(segments, window, threads, now);
   const primary = brandColor(campus.theme, dark);
   const muted = dark ? "#c9bba9" : "#5c4f4a";
@@ -356,6 +369,23 @@ export function StudentHome({
         </Pressable>
       </View>
       {banner && <AlertBanner alert={banner} dark={dark} onClose={() => setBanner(null)} />}
+      <AlertPopup
+        thread={popupThread}
+        dark={dark}
+        features={segments?.features}
+        onClose={() => {
+          if (popupThread) shownAlerts.add(popupThread.latest.id); // an update seen here stays seen
+          setPopupId(null);
+        }}
+      >
+        {popupThread?.live && (
+          <CheckInControls
+            current={checkIns.find((c) => c.thread_id === popupThread.id) ?? null}
+            dark={dark}
+            onSend={(state, place) => send({ type: "check_in", thread_id: popupThread.id, state, place })}
+          />
+        )}
+      </AlertPopup>
       <ScrollView contentContainerClassName="px-4 pb-10">
         <CheckingInBadge viewers={viewers} dark={dark} onPause={() => changeSharing("paused")} />
         <Survey token={token} />

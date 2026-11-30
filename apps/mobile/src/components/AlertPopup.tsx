@@ -1,0 +1,85 @@
+import { X } from "lucide-react-native";
+import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
+import { AccessibilityInfo, Modal, Pressable, ScrollView, Text, View, findNodeHandle } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import type { AlertThread, SegmentFeature } from "../shared/api";
+import tokens from "../shared/tokens.json";
+import { ThreadCard } from "./AlertCard";
+import { EmergencyContacts } from "./EmergencyContacts";
+import { pressed, ui } from "./ui";
+import { WhatToDo, WhatToDoButton } from "./WhatToDo";
+
+/** Alert messages already shown in a pop-up while the app runs (survives leaving the home). */
+export const shownAlerts = new Set<string>();
+
+// The live alert, full screen: the official words exactly as sent, the area, the times, check-in
+// (students), call buttons and What to do. Opens on a new live alert and when the app opens during
+// one; Close returns to the home, where the card stays.
+export function AlertPopup({
+  thread,
+  dark,
+  features,
+  onClose,
+  children,
+}: {
+  thread: AlertThread | null;
+  dark: boolean;
+  features?: SegmentFeature[];
+  onClose: () => void;
+  children?: ReactNode; // inside the card: the student's check-in buttons
+}) {
+  const [guide, setGuide] = useState(false);
+  const heading = useRef<ComponentRef<typeof Text>>(null);
+  const open = thread !== null;
+  useEffect(() => {
+    if (!open) return;
+    setGuide(false);
+    // VoiceOver starts on the alert, not on whatever was focused on the home.
+    const timer = setTimeout(() => {
+      const node = heading.current && findNodeHandle(heading.current);
+      if (node) AccessibilityInfo.setAccessibilityFocus(node);
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [open, thread?.latest.id]);
+  const muted = dark ? "#c9bba9" : "#5c4f4a";
+  return (
+    <Modal visible={open} animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
+      <SafeAreaView className="flex-1 bg-background dark:bg-background-dark" edges={["top", "bottom"]}>
+        <View className="flex-row items-center px-4 pb-2 pt-1">
+          <Text ref={heading} accessibilityRole="header" className={`flex-1 ${ui.title}`}>
+            {thread ? tokens.alert[thread.tone].label : ""}
+          </Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} hitSlop={8} className="min-h-11 min-w-11 items-center justify-center">
+            <X size={22} color={muted} />
+          </Pressable>
+        </View>
+        <ScrollView contentContainerClassName="px-4 pb-10">
+          {guide ? (
+            <WhatToDo dark={dark} onBack={() => setGuide(false)} />
+          ) : (
+            thread && (
+              <>
+                <ThreadCard thread={thread} dark={dark} features={features}>
+                  {children}
+                </ThreadCard>
+                <Text accessibilityRole="header" className={ui.section}>
+                  Get help
+                </Text>
+                <EmergencyContacts dark={dark} />
+                <WhatToDoButton dark={dark} onPress={() => setGuide(true)} />
+              </>
+            )
+          )}
+          <Pressable
+            accessibilityRole="button"
+            onPress={onClose}
+            style={pressed}
+            className="mt-6 min-h-12 items-center justify-center rounded-full bg-muted dark:bg-muted-dark"
+          >
+            <Text className="text-base font-medium text-foreground dark:text-foreground-dark">Close</Text>
+          </Pressable>
+        </ScrollView>
+      </SafeAreaView>
+    </Modal>
+  );
+}

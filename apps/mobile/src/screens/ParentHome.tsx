@@ -3,6 +3,8 @@ import { useEffect, useState } from "react";
 import { Pressable, ScrollView, Text, View, useColorScheme } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ActivityMap } from "../components/ActivityMap";
+import { AlertPopup, shownAlerts } from "../components/AlertPopup";
+import { popupFor } from "../popup";
 import { EmergencyContacts } from "../components/EmergencyContacts";
 import { WhatToDoButton, WhatToDoSheet } from "../components/WhatToDo";
 import { AlertBanner, ThreadCard } from "../components/AlertCard";
@@ -64,6 +66,16 @@ export function ParentHome({
   const [mail, setMail] = useState<MailboxMessage[]>([]);
   const [clock, setClock] = useState<Clock | null>(null);
   const [chosen, setChosen] = useState<TimeWindow | null>(null);
+  // The live alert pop-up: on a new live alert, and on opening the app during one (once per message).
+  const [popupId, setPopupId] = useState<string | null>(null);
+  useEffect(() => {
+    if (popupId) return;
+    const next = popupFor(threadsOf(alerts, Date.now()), shownAlerts);
+    if (next) {
+      shownAlerts.add(next.latest.id);
+      setPopupId(next.id);
+    }
+  }, [alerts, popupId]);
   const [notesVersion, setNotesVersion] = useState<Record<string, number>>({});
   const [reassure, setReassure] = useState<Record<string, Reassure>>({});
   const patch = (id: string, change: Partial<Reassure>) =>
@@ -151,6 +163,7 @@ export function ParentHome({
   const window: TimeWindow =
     picked ?? (clock?.windows.includes("event_night") ? "event_night" : (clock?.windows[0] ?? "late_night"));
   const threads = threadsOf(alerts, now);
+  const popupThread = threads.find((t) => t.id === popupId) ?? null;
 
   return (
     <SafeAreaView className="flex-1 bg-background dark:bg-background-dark" edges={["top"]}>
@@ -171,6 +184,15 @@ export function ParentHome({
         </View>
       </View>
       {banner && <AlertBanner alert={banner} dark={dark} onClose={() => setBanner(null)} />}
+      <AlertPopup
+        thread={popupThread}
+        dark={dark}
+        features={segments?.features}
+        onClose={() => {
+          if (popupThread) shownAlerts.add(popupThread.latest.id); // an update seen here stays seen
+          setPopupId(null);
+        }}
+      />
       <ScrollView contentContainerClassName="px-4 pb-10">
         {notice && (
           <Pressable accessibilityRole="button" onPress={() => setNotice(null)} className="mb-3 rounded-xl p-4" style={{ backgroundColor: dark ? tokens.warm.softDark : tokens.warm.softLight }}>
