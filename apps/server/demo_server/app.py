@@ -233,6 +233,8 @@ def create_app(
     supabase = settings.auth_mode == "supabase"
     console_list = console_emails(settings.console_allowlist) if supabase else frozenset()
     verifier = Verifier(settings.supabase_url, settings.supabase_jwt_secret) if supabase else None
+    if verifier is not None:
+        verifier.load()  # a wrong SUPABASE_URL stops start-up in plain words
 
     def session_for(token: str | None) -> Session | None:
         if verifier is None or not token:
