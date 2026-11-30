@@ -62,7 +62,7 @@ function notify(title: string, body: string) {
 
 function Chip({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
   return (
-    <Pressable
+    <Pressable accessibilityRole="button"
       onPress={onPress}
       className={`min-h-11 justify-center rounded-full px-4 ${active ? "bg-card dark:bg-card-dark" : ""}`}
     >
@@ -381,7 +381,7 @@ export function StudentHome({
           </Text>
         )}
         {selected && (
-          <Pressable onPress={() => setSelected(null)} className={ui.card} style={pressed}>
+          <Pressable accessibilityRole="button" onPress={() => setSelected(null)} className={ui.card} style={pressed}>
             <Text className="font-semibold text-foreground dark:text-foreground-dark">
               {selected.properties.name}
             </Text>
@@ -391,7 +391,7 @@ export function StudentHome({
           </Pressable>
         )}
         {note && (
-          <Pressable
+          <Pressable accessibilityRole="button"
             onPress={() => setNote(null)}
             className="mt-3 rounded-xl p-4"
             style={{ backgroundColor: dark ? tokens.warm.softDark : tokens.warm.softLight }}
@@ -415,22 +415,22 @@ export function StudentHome({
           <View className="flex-row flex-wrap gap-2">
             {sharing !== "on" ? (
               <>
-                <Pressable onPress={() => share(false)} className="min-h-11 flex-row items-center rounded-full bg-primary px-4 dark:bg-primary-dark">
+                <Pressable accessibilityRole="button" onPress={() => share(false)} className="min-h-11 flex-row items-center rounded-full bg-primary px-4 dark:bg-primary-dark">
                   <MapPin size={14} color={dark ? "#1c1416" : "#f5efe3"} />
                   <Text className="ml-1.5 text-sm font-medium text-primary-foreground dark:text-primary-foreground-dark">Share</Text>
                 </Pressable>
-                <Pressable onPress={() => share(true)} className="min-h-11 flex-row items-center rounded-full border border-border px-4 dark:border-border-dark">
+                <Pressable accessibilityRole="button" onPress={() => share(true)} className="min-h-11 flex-row items-center rounded-full border border-border px-4 dark:border-border-dark">
                   <House size={14} color={primary} />
                   <Text className="ml-1.5 text-sm text-foreground dark:text-foreground-dark">Share until I&apos;m home</Text>
                 </Pressable>
               </>
             ) : (
               <>
-                <Pressable onPress={() => changeSharing("paused")} className="min-h-11 flex-row items-center rounded-full border border-border px-4 dark:border-border-dark">
+                <Pressable accessibilityRole="button" onPress={() => changeSharing("paused")} className="min-h-11 flex-row items-center rounded-full border border-border px-4 dark:border-border-dark">
                   <PauseCircle size={14} color={primary} />
                   <Text className="ml-1.5 text-sm text-foreground dark:text-foreground-dark">Pause</Text>
                 </Pressable>
-                <Pressable onPress={() => changeSharing("off")} className="min-h-11 justify-center rounded-full px-4">
+                <Pressable accessibilityRole="button" onPress={() => changeSharing("off")} className="min-h-11 justify-center rounded-full px-4">
                   <Text className="text-sm text-muted-foreground dark:text-muted-foreground-dark">Stop sharing</Text>
                 </Pressable>
               </>
