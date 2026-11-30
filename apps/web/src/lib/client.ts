@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Account, ClientMessage, ServerMessage } from "@/shared/api";
 import tokens from "@/shared/tokens.json";
-import { IU, withDefaults, type Campus } from "./campus";
+import { IU, withDefaults, type Campus } from "@/shared/campus";
 
 export const SERVER = process.env.NEXT_PUBLIC_DEMO_SERVER ?? "http://127.0.0.1:8100";
 

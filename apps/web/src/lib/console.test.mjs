@@ -66,7 +66,8 @@ test("alert source rows say why in words", async () => {
 });
 
 test("campus look: IU first, a campus's own colors, nothing unsafe", async () => {
-  const { IU, themeCss, withDefaults } = await import("./campus.ts");
+  const { themeCss } = await import("./campus.ts");
+  const { IU, withDefaults } = await import("../shared/campus.ts");
   assert.equal(withDefaults(null), IU);
   const older = withDefaults({ id: "iu_bloomington", name: "x", short_name: "IU Bloomington", institution: "IU", console_title: "IUPD demo console" });
   assert.deepEqual(older.theme, IU.theme);
@@ -81,7 +82,8 @@ test("campus look: IU first, a campus's own colors, nothing unsafe", async () =>
 });
 
 test("campus map: MapLibre order, IU unchanged", async () => {
-  const { IU, mapBounds, mapCenter } = await import("./campus.ts");
+  const { mapBounds, mapCenter } = await import("./campus.ts");
+  const { IU } = await import("../shared/campus.ts");
   assert.deepEqual(mapCenter(IU), [-86.5245, 39.1678]);
   assert.deepEqual(mapBounds(IU), [-86.548, 39.15, -86.495, 39.188]);
   const esu = { ...IU, map: { ...IU.map, center: [41.5, -90.5], view: [[41.45, -90.6], [41.55, -90.4]] } };
@@ -90,7 +92,8 @@ test("campus map: MapLibre order, IU unchanged", async () => {
 });
 
 test("campus police name for headings", async () => {
-  const { IU, policeName } = await import("./campus.ts");
+  const { policeName } = await import("./campus.ts");
+  const { IU } = await import("../shared/campus.ts");
   assert.equal(policeName(IU), "IUPD");
   assert.equal(policeName({ ...IU, console_title: "Example State demo console", institution: "Example State" }), "Example State");
   assert.equal(policeName({ ...IU, console_title: "console", institution: "ESU" }), "ESU");
