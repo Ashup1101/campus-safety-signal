@@ -50,7 +50,7 @@ from demo_server.mailbox import MailboxChannel
 from demo_server.scheduler import Scheduler
 from demo_server.seed import Settings, console_emails, seed
 from demo_server.sources import DrillSource, ReplaySource, load_replays
-from demo_server.store import Account, Store, Zone
+from demo_server.store import NOTIFICATION_KINDS, Account, Store, Zone
 from demo_server.supabase_auth import Session, SessionError, Verifier
 
 # The web app runs on 3100 (3000 is often taken by other local projects).
@@ -625,6 +625,23 @@ def create_app(
         if watcher is None:
             return {"enabled": False, **schedule}
         return {"enabled": True, **watcher.health.as_dict(), **schedule}
+
+    @app.get("/api/notification-prefs")
+    def get_notification_prefs(me: Me) -> dict[str, bool]:
+        """Which kinds of alerts reach this person's phones as a push (the app shows them all)."""
+        if me.role == "console":
+            raise HTTPException(403, "the console does not get push")
+        return store.notification_prefs(me.id)
+
+    @app.put("/api/notification-prefs")
+    def put_notification_prefs(body: dict[str, bool], me: Me) -> dict[str, bool]:
+        if me.role == "console":
+            raise HTTPException(403, "the console does not get push")
+        unknown = set(body) - set(NOTIFICATION_KINDS)
+        if unknown:
+            raise HTTPException(422, "unknown kind")
+        store.set_notification_prefs(me.id, body)
+        return store.notification_prefs(me.id)
 
     @app.get("/api/campus")
     def campus_names() -> dict[str, object]:
