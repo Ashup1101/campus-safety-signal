@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Pressable, ScrollView, Text, View, useColorScheme } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ActivityMap } from "../components/ActivityMap";
+import { EmergencyContacts } from "../components/EmergencyContacts";
 import { AlertBanner, ThreadCard } from "../components/AlertCard";
 import { AreaCheck } from "../components/AreaCheck";
 import { CommunityNotes } from "../components/CommunityNotes";
@@ -219,6 +220,10 @@ export function ParentHome({
             </Pressable>
           ))}
         </View>
+        <Text accessibilityRole="header" className={ui.section}>
+          Get help
+        </Text>
+        <EmergencyContacts dark={dark} />
         <Text accessibilityRole="header" className={ui.section}>
           Alerts
         </Text>

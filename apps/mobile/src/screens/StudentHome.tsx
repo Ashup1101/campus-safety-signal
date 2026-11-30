@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, Text, View, useColorScheme } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ActivityMap } from "../components/ActivityMap";
+import { EmergencyContacts } from "../components/EmergencyContacts";
 import { AlertBanner, CheckInControls, ThreadCard } from "../components/AlertCard";
 import { CheckingInBadge } from "../components/CheckingInBadge";
 import { AreaCheck } from "../components/AreaCheck";
@@ -443,6 +444,10 @@ export function StudentHome({
           windows={activeWindows(clock?.windows ?? [], segments)}
           color={primary}
         />
+        <Text accessibilityRole="header" className={ui.section}>
+          Get help
+        </Text>
+        <EmergencyContacts dark={dark} />
         <Text accessibilityRole="header" className={ui.section}>
           Alerts
         </Text>

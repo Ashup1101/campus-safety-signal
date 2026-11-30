@@ -17,7 +17,10 @@ export interface Campus {
     campus: { lat: number; lon: number; radius_m: number };
   };
   resources: { label: string; url: string }[];
+  contacts: { label: string; tel: string; source: string }[]; // 911 is added first by the apps
 }
+
+const IU_CONTACTS = "https://protect.iu.edu/emergency-continuity/emergency-contacts/iub.html";
 
 export const IU: Campus = {
   id: "iu_bloomington",
@@ -49,9 +52,15 @@ export const IU: Campus = {
     },
     { label: "IU's live alert page", url: "https://emergency.iu.edu/rave/index.html" },
   ],
+  contacts: [
+    { label: "IUPD", tel: "812-855-4111", source: IU_CONTACTS },
+    { label: "Sexual Assault Crisis Line", tel: "812-855-8900", source: IU_CONTACTS },
+    { label: "Crisis and Suicide Hotline", tel: "812-855-5711", source: IU_CONTACTS },
+  ],
 };
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
+const TEL = /^\+?[0-9][0-9 ()-]{2,19}$/;
 
 /** A server answer merged over IU's values, field by field: an older server (names only) or a
  * malformed value keeps IU's. Colors must be #rrggbb and links https, whatever the server says. */
@@ -64,6 +73,19 @@ export function withDefaults(found: unknown): Campus {
   const links = Array.isArray(f.resources)
     ? f.resources.filter((r) => typeof r?.label === "string" && /^https:\/\//.test(r?.url ?? ""))
     : [];
+  // Another campus never inherits IU's numbers: only an IU answer without contacts (older server)
+  // falls back to them. Numbers must be digits, spaces, dashes or +; sources https.
+  const contacts = Array.isArray(f.contacts)
+    ? f.contacts.filter(
+        (c) =>
+          typeof c?.label === "string" &&
+          c.label.trim() &&
+          TEL.test(c?.tel ?? "") &&
+          /^https:\/\//.test(c?.source ?? ""),
+      )
+    : text(f.id, IU.id) === IU.id
+      ? IU.contacts
+      : [];
   return {
     id: text(f.id, IU.id),
     name: text(f.name, IU.name),
@@ -73,5 +95,6 @@ export function withDefaults(found: unknown): Campus {
     theme: { primary: theme.primary, primary_dark: theme.primary_dark },
     map: f.map && Array.isArray(f.map.center) && Array.isArray(f.map.view) ? f.map : IU.map,
     resources: links.length ? links : IU.resources,
+    contacts,
   };
 }
