@@ -137,7 +137,7 @@ export function ThreadCard({
   const earlier = thread.alerts.slice(0, -1).reverse();
   return (
     <View
-      accessibilityLabel={`${label}. ${latest.text}`}
+      accessibilityLabel={`${live ? "Live. " : ""}${label}. ${latest.text}`}
       className="mb-3 overflow-hidden rounded-xl border"
       style={{ borderColor: shown.accent, backgroundColor: shown.soft }}
     >
@@ -228,7 +228,7 @@ export function AlertBanner({ alert, dark, onClose }: { alert: Alert; dark: bool
         </Text>
         <Text className="text-sm text-foreground dark:text-foreground-dark">{alert.text}</Text>
       </View>
-      <Pressable onPress={onClose} accessibilityLabel="Dismiss" hitSlop={12} className="p-1">
+      <Pressable accessibilityRole="button" onPress={onClose} accessibilityLabel="Dismiss" hitSlop={12} className="p-1">
         <X size={16} color={accent} />
       </Pressable>
     </View>

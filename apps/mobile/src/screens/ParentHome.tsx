@@ -170,7 +170,7 @@ export function ParentHome({
       {banner && <AlertBanner alert={banner} dark={dark} onClose={() => setBanner(null)} />}
       <ScrollView contentContainerClassName="px-4 pb-10">
         {notice && (
-          <Pressable onPress={() => setNotice(null)} className="mb-3 rounded-xl p-4" style={{ backgroundColor: dark ? tokens.warm.softDark : tokens.warm.softLight }}>
+          <Pressable accessibilityRole="button" onPress={() => setNotice(null)} className="mb-3 rounded-xl p-4" style={{ backgroundColor: dark ? tokens.warm.softDark : tokens.warm.softLight }}>
             <Text style={{ color: dark ? tokens.warm.dark : tokens.warm.light }}>{notice}</Text>
           </Pressable>
         )}
