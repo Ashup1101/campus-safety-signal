@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-SHARED = ["api.ts", "tokens.json", "campus.ts"]
+SHARED = ["api.ts", "tokens.json", "campus.ts", "guidance.ts"]
 
 
 @pytest.mark.parametrize("name", SHARED)
