@@ -4,8 +4,10 @@ Live location and "parent viewing" presence never come here: they live in the hu
 Alert text is stored with suspect descriptions removed; only the live relay carries it verbatim.
 """
 
+import logging
 import re
 import threading
+import time
 from collections.abc import Callable
 from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass
@@ -260,6 +262,18 @@ class Activity:
     serious: int
 
 
+log = logging.getLogger(__name__)
+CONNECT_WAITS = (1, 2, 4, 8, 15)  # seconds between start-up attempts on Postgres
+DATABASE_UNAVAILABLE = (
+    "Can't reach the database (is the Supabase project paused?). Started again, the server will"
+    " retry."
+)
+
+
+class DatabaseUnavailableError(RuntimeError):
+    """The database could not be reached at start-up (plain message, no URL or driver text)."""
+
+
 class Store:
     def __init__(self, target: Path | str) -> None:
         """A SQLite file path (default), or a migrated Postgres URL (demo-db migrate)."""
@@ -286,14 +300,29 @@ class Store:
         self._add_invite_relationship()
 
     @staticmethod
-    def _check_schema(url: str) -> None:
-        """Refuse to start on an empty or older Postgres schema (the message never has the URL)."""
+    def _check_schema(
+        url: str,
+        sleep: Callable[[float], None] = time.sleep,
+        connect: Callable[[str], Any] | None = None,
+    ) -> None:
+        """Refuse to start on an empty or older Postgres schema. An unreachable database (a paused
+        Supabase project, say) is retried a few times, then reported in plain words. Messages never
+        carry the URL or the driver's text."""
         import psycopg
 
         from demo_server import migrate
 
-        with psycopg.connect(url) as conn:
-            have = migrate.current_version(conn)
+        connect = connect or psycopg.connect
+        for wait in (*CONNECT_WAITS, None):
+            try:
+                with connect(url) as conn:
+                    have = migrate.current_version(conn)
+                break
+            except psycopg.OperationalError:
+                if wait is None:
+                    raise DatabaseUnavailableError(DATABASE_UNAVAILABLE) from None
+                log.warning("database not reachable; trying again in %d s", wait)
+                sleep(wait)
         want = migrate.newest_version()
         if have < want:
             raise RuntimeError(
