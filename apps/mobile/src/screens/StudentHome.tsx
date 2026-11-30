@@ -377,6 +377,17 @@ export function StudentHome({
           if (popupThread) shownAlerts.add(popupThread.latest.id); // an update seen here stays seen
           setPopupId(null);
         }}
+        notes={
+          popupThread && (
+            <CommunityNotes
+              token={token}
+              threadId={popupThread.id}
+              version={(notesVersion[popupThread.id] ?? 0) + (notesVersion["*"] ?? 0)}
+              muted={muted}
+              student={{ live: popupThread.live, closed: popupThread.closed }}
+            />
+          )
+        }
       >
         {popupThread?.live && (
           <CheckInControls

@@ -13,19 +13,22 @@ import { WhatToDo, WhatToDoButton } from "./WhatToDo";
 export const shownAlerts = new Set<string>();
 
 // The live alert, full screen: the official words exactly as sent, the area, the times, check-in
-// (students), call buttons and What to do. Opens on a new live alert and when the app opens during
+// (students), notes from students nearby right under it (students may add one; parents read), call
+// buttons and What to do. Opens on a new live alert and when the app opens during
 // one; Close returns to the home, where the card stays.
 export function AlertPopup({
   thread,
   dark,
   features,
   onClose,
+  notes,
   children,
 }: {
   thread: AlertThread | null;
   dark: boolean;
   features?: SegmentFeature[];
   onClose: () => void;
+  notes?: ReactNode; // CommunityNotes for this thread, with the usual guardrails
   children?: ReactNode; // inside the card: the student's check-in buttons
 }) {
   const [guide, setGuide] = useState(false);
@@ -62,6 +65,14 @@ export function AlertPopup({
                 <ThreadCard thread={thread} dark={dark} features={features}>
                   {children}
                 </ThreadCard>
+                {notes && (
+                  <>
+                    <Text accessibilityRole="header" className={ui.section}>
+                      Notes from students nearby
+                    </Text>
+                    <View className="rounded-2xl bg-card p-4 dark:bg-card-dark">{notes}</View>
+                  </>
+                )}
                 <Text accessibilityRole="header" className={ui.section}>
                   Get help
                 </Text>
