@@ -146,6 +146,13 @@ create table if not exists settings (
     key text primary key,
     value text not null
 );
+create table if not exists feedback (
+    id integer primary key autoincrement,
+    account_id text not null references accounts (id),
+    role text not null,
+    text text not null,
+    created_at text not null
+);
 create table if not exists notification_prefs (
     account_id text not null references accounts (id),
     kind text not null,
@@ -270,6 +277,7 @@ class Activity:
 
 
 log = logging.getLogger(__name__)
+FEEDBACK_PER_DAY = 5
 NOTIFICATION_KINDS = ("emergency", "weather", "drill", "notes", "briefings")
 CONNECT_WAITS = (1, 2, 4, 8, 15)  # seconds between start-up attempts on Postgres
 DATABASE_UNAVAILABLE = (
@@ -1065,6 +1073,31 @@ class Store:
         return found
 
     @_locked
+    def add_feedback(self, account: Account, text: str, now: datetime) -> bool:
+        """Keeps one piece of feedback; False when this account already sent 5 today."""
+        since = (now - timedelta(days=1)).isoformat()
+        (count,) = self._db.execute(
+            "select count(*) from feedback where account_id = ? and created_at > ?",
+            (account.id, since),
+        ).fetchone()
+        if int(count) >= FEEDBACK_PER_DAY:
+            return False
+        with self._db:
+            self._db.execute(
+                "insert into feedback (account_id, role, text, created_at) values (?, ?, ?, ?)",
+                (account.id, account.role, text, now.isoformat()),
+            )
+        return True
+
+    @_locked
+    def feedback(self, limit: int = 100) -> list[dict[str, str]]:
+        """Newest first: role, text and time only (never who sent it)."""
+        rows = self._db.execute(
+            "select role, text, created_at from feedback order by created_at desc limit ?", (limit,)
+        ).fetchall()
+        return [{"role": str(r[0]), "text": str(r[1]), "created_at": str(r[2])} for r in rows]
+
+    @_locked
     def muted(self, kind: str) -> set[str]:
         """Accounts that turned pushes off for this kind."""
         rows = self._db.execute(
@@ -1328,6 +1361,7 @@ class Store:
                 "push_log",
                 "devices",
                 "notification_prefs",
+                "feedback",
             ):
                 self._db.execute(f"delete from {table} where account_id = ?", (account.id,))  # noqa: S608 (fixed names)
             pattern = "%" + re.sub(r"([\\%_])", r"\\\1", account.id) + "%"

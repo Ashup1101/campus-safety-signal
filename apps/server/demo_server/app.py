@@ -106,6 +106,10 @@ class Here(BaseModel):
     lon: Annotated[float, Field(ge=-180, le=180)]
 
 
+class FeedbackBody(BaseModel):
+    text: Annotated[str, Field(min_length=1, max_length=1000)]
+
+
 class Question(BaseModel):
     question: Annotated[str, Field(min_length=1, max_length=500)]
 
@@ -625,6 +629,20 @@ def create_app(
         if watcher is None:
             return {"enabled": False, **schedule}
         return {"enabled": True, **watcher.health.as_dict(), **schedule}
+
+    @app.post("/api/feedback", status_code=201)
+    def send_feedback(body: FeedbackBody, me: Me) -> dict[str, str]:
+        text = body.text.strip()
+        if not text:
+            raise HTTPException(422, "write something first")
+        if not store.add_feedback(me, text, datetime.now(UTC)):
+            raise HTTPException(429, "Thanks! That's 5 today; send more tomorrow.")
+        return {"status": "thanks"}
+
+    @app.get("/api/console/feedback")
+    def console_feedback(_: Console) -> list[dict[str, str]]:
+        """Newest first: role, text and time (never who sent it)."""
+        return store.feedback()
 
     @app.get("/api/notification-prefs")
     def get_notification_prefs(me: Me) -> dict[str, bool]:
