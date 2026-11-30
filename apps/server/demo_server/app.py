@@ -2,6 +2,7 @@
 
 import asyncio
 import contextlib
+import functools
 import json
 import os
 import re
@@ -187,6 +188,8 @@ def create_app(
     )
     sources: list[OfficialAlertSource] = [drills, replays, *configured.running]
     watcher, webhooks = configured.watcher, configured.webhooks
+    for hook in webhooks.values():  # duplicate ids are checked against stored alerts too
+        hook.known = functools.partial(store.has_alert, hook.name)
     tokens: dict[str, str] = {}
 
     async def relay(source: OfficialAlertSource) -> None:

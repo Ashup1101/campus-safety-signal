@@ -87,7 +87,8 @@ create table if not exists alerts (
     received_at text not null,
     stored_text text not null,
     link text,
-    thread_id text
+    thread_id text,
+    external_id text
 );
 create table if not exists deliveries (
     alert_id text not null references alerts (id),
@@ -279,6 +280,7 @@ class Store:
         self._db.execute("pragma secure_delete = on")
         self._db.executescript(SCHEMA.replace("{MAILBOX}", MAILBOX))
         self._add_thread_column()
+        self._add_external_id_column()
         self._add_account_columns()
         self._widen_mailbox_kinds()
         self._add_invite_relationship()
@@ -306,6 +308,17 @@ class Store:
             with self._db:
                 self._db.execute("alter table alerts add column thread_id text")
                 self._db.execute("update alerts set thread_id = id where thread_id is null")
+
+    def _add_external_id_column(self) -> None:
+        """Databases from before v17: the source's own alert id, so a webhook resent after a
+        restart is recognised (older alerts keep null)."""
+        columns = {row[1] for row in self._db.execute("pragma table_info(alerts)")}
+        with self._db:
+            if "external_id" not in columns:
+                self._db.execute("alter table alerts add column external_id text")
+            self._db.execute(
+                "create index if not exists alerts_external on alerts (source, external_id)"
+            )
 
     def _add_account_columns(self) -> None:
         """Databases from before sign-up: add email and self_service; old rows keep working."""
@@ -983,8 +996,8 @@ class Store:
         with self._db:
             self._db.execute(
                 "insert into alerts (id, source, kind, status, verification, test_only,"
-                " official_at, received_at, stored_text, link, thread_id)"
-                " values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                " official_at, received_at, stored_text, link, thread_id, external_id)"
+                " values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     alert_id,
                     alert.source,
@@ -997,8 +1010,18 @@ class Store:
                     strip_descriptors(alert.text),
                     alert.link,
                     thread_id,
+                    alert.external_id,
                 ),
             )
+
+    @_locked
+    def has_alert(self, source: str, external_id: str) -> bool:
+        """Whether this source already sent an alert with this id (read only; never the text)."""
+        row = self._db.execute(
+            "select 1 from alerts where source = ? and external_id = ? limit 1",
+            (source, external_id),
+        ).fetchone()
+        return row is not None
 
     @_locked
     def alerts(self, include_test: bool, limit: int = 50) -> list[dict[str, object]]:
