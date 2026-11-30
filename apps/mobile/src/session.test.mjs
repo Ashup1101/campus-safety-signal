@@ -40,3 +40,20 @@ test("events never carry coordinates", () => {
   const r = onLocation(start("e", "home", 0, HOME), HOME, 10, 0.9, busyAt);
   for (const event of r.events) assert.ok(!("lat" in event) && !("lon" in event));
 });
+
+test("a batch runs the rules per point and stops at the point that ends the session", async () => {
+  const { runBatch } = await import("./session.ts");
+  const s = start("batch", "home", 0, HOME);
+  const r = runBatch(s, [{ ...HOME, at: 1000 }, { ...HOME, at: 2000 }, { ...FAR, at: 3000 }], 0.9, busyAt);
+  assert.ok(r.state.ended);
+  assert.deepEqual(r.events, [{ kind: "arrived_home" }, { kind: "ended", reason: "arrived" }]);
+  assert.deepEqual(runBatch(start("none", "home", 0, HOME), [], 0.9, busyAt).events, []);
+});
+
+test("start notes come in order: Expo Go, location, Always", async () => {
+  const { startNote } = await import("./session.ts");
+  assert.match(startNote({ available: false, foreground: false, background: false }), /Expo Go/);
+  assert.equal(startNote({ available: true, foreground: false, background: false }), "Location is off for this app.");
+  assert.match(startNote({ available: true, foreground: true, background: false }), /Always/);
+  assert.equal(startNote({ available: true, foreground: true, background: true }), null);
+});

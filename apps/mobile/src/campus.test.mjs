@@ -43,3 +43,11 @@ test("place names, service area and the demo home follow the campus", async () =
   assert.deepEqual(homeFor(esu, demoHome), { lat: 41.5, lon: -90.5 });
   assert.deepEqual(region(IU, 0.016).latitude, 39.1678);
 });
+
+test("the check-in band uses the campus circle", async () => {
+  const { bandOf } = await import("./shared/api.ts");
+  const home = { lat: 41.6, lon: -90.6, radius_m: 150 };
+  const onEsuCampus = { lat: 41.5, lon: -90.5 }; // the test campus's circle center
+  assert.equal(bandOf(onEsuCampus, home, campusArea(withDefaults(ESU))), "nearby"); // on its campus
+  assert.equal(bandOf(onEsuCampus, home, campusArea(IU)), "away"); // IU's circle is elsewhere
+});
