@@ -20,7 +20,7 @@ from campus_safety.official.look import LookError, MapArea, Theme, parse_map, pa
 ROOT = Path(__file__).resolve().parents[3]
 CONFIG = ROOT / "configs" / "campus.yaml"
 EVENTS = ROOT / "configs" / "events.yaml"
-MAX_RESOURCES, MAX_LABEL = 8, 60
+MAX_RESOURCES, MAX_LABEL, MAX_CONTACTS = 8, 60, 6
 # Help links when a campus lists none: IU's own pages (today's app links).
 IU_RESOURCES = (
     (
@@ -50,6 +50,7 @@ _TOP = {
     "map",
     "event_nights",
     "resources",
+    "contacts",
     "alert_sources",
 }
 _SOURCE = {"name", "kind", "enabled", "test_only", "all_clear_words", "category", "params"}
@@ -191,6 +192,9 @@ class CampusConfig:
     map: MapArea = field(default_factory=MapArea)
     event_nights: Path = EVENTS  # this campus's event-night calendar (configs/events.yaml format)
     resources: tuple[tuple[str, str], ...] = IU_RESOURCES  # help links: (label, https URL)
+    contacts: tuple[
+        tuple[str, str, str], ...
+    ] = ()  # (label, phone, public source URL); 911 is added by the apps
 
     def public(self) -> dict[str, object]:
         """What the apps may show (public, before sign-in): names, look, map area and help links.
@@ -204,6 +208,10 @@ class CampusConfig:
             "theme": self.theme.public(),
             "map": self.map.public(),
             "resources": [{"label": label, "url": url} for label, url in self.resources],
+            "contacts": [
+                {"label": label, "tel": tel, "source": source}
+                for label, tel, source in self.contacts
+            ],
         }
 
     def source(self, name: str) -> SourceConfig | None:
@@ -325,6 +333,31 @@ def _resources(raw: object) -> tuple[tuple[str, str], ...]:
     return tuple(found)
 
 
+def _contacts(raw: object) -> tuple[tuple[str, str, str], ...]:
+    if raw is None:
+        return ()
+    if not isinstance(raw, list) or not 1 <= len(raw) <= MAX_CONTACTS:
+        raise CampusConfigError(f"contacts: must list 1 to {MAX_CONTACTS} phone numbers")
+    found = []
+    for i, entry in enumerate(raw):
+        at = f"contacts[{i}]"
+        if not isinstance(entry, dict) or set(entry) != {"label", "tel", "source"}:
+            raise CampusConfigError(f"{at}: must have exactly label, tel and source")
+        label = _text(f"{at}.label", entry["label"])
+        if len(label) > MAX_LABEL:
+            raise CampusConfigError(f"{at}.label: at most {MAX_LABEL} characters")
+        tel = entry["tel"]
+        if not isinstance(tel, str) or not re.match(r"^\+?[0-9][0-9 ()-]{2,19}$", tel):
+            raise CampusConfigError(f"{at}.tel: digits, spaces, dashes and + only")
+        source = entry["source"]
+        if not isinstance(source, str) or not re.match(
+            r"^https://[^\s/]+\.[^\s/]+(/\S*)?$", source
+        ):
+            raise CampusConfigError(f"{at}.source: the public https page the number comes from")
+        found.append((label, tel, source))
+    return tuple(found)
+
+
 def parse(data: object, base: Path = ROOT) -> CampusConfig:
     if not isinstance(data, dict):
         raise CampusConfigError("campus config: must be a mapping")
@@ -358,6 +391,7 @@ def parse(data: object, base: Path = ROOT) -> CampusConfig:
         map=area,
         event_nights=_event_nights(data.get("event_nights"), base),
         resources=_resources(data.get("resources")),
+        contacts=_contacts(data.get("contacts")),
     )
 
 
