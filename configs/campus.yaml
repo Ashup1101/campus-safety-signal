@@ -29,6 +29,18 @@ resources:
     url: https://protect.iu.edu/emergency-continuity/emergency-contacts/iub.html
   - label: IU's live alert page
     url: https://emergency.iu.edu/rave/index.html
+# Phone numbers shown in the app (911 is always listed first by the app). Read 2026-11-30 from IU's
+# public page below; the owner confirms these are the numbers IU wants students to call.
+contacts:
+  - label: IUPD
+    tel: 812-855-4111
+    source: https://protect.iu.edu/emergency-continuity/emergency-contacts/iub.html
+  - label: Sexual Assault Crisis Line
+    tel: 812-855-8900
+    source: https://protect.iu.edu/emergency-continuity/emergency-contacts/iub.html
+  - label: Crisis and Suicide Hotline
+    tel: 812-855-5711
+    source: https://protect.iu.edu/emergency-continuity/emergency-contacts/iub.html
 alert_sources:
   # IU Notify alerts, as IU publishes them on its public alert page (all IU campuses on one page).
   - name: iu_rave_feed

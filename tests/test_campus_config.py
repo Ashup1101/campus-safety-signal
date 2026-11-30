@@ -286,3 +286,9 @@ def test_emergency_contacts_need_a_number_and_a_public_source(tmp_path: Path) ->
     ):
         with pytest.raises(campus.CampusConfigError, match=field):
             campus.load(write(tmp_path, {**VALID, "contacts": [bad]}))
+
+
+def test_iu_contacts_come_from_ius_public_page() -> None:
+    contacts = campus.load().contacts
+    assert ("IUPD", "812-855-4111") in [(label, tel) for label, tel, _ in contacts]
+    assert all(source.startswith("https://protect.iu.edu/") for _, _, source in contacts)
