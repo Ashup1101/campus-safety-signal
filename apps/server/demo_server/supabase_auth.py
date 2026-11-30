@@ -43,6 +43,16 @@ def fetch_jwks(url: str) -> dict[str, Any]:
     return data
 
 
+SIGN_IN_KEYS_UNREADABLE = (
+    "Can't read the sign-in keys. Check SUPABASE_URL in .env and that the Supabase project is"
+    " running."
+)
+
+
+class SignInSetupError(RuntimeError):
+    """Sign-in cannot work as configured (plain message; never the URL or key values)."""
+
+
 class Verifier:
     def __init__(
         self,
@@ -59,6 +69,21 @@ class Verifier:
         self._keys: dict[str, Any] = {}
         self._fetched_at = -1e12
         self._lock = threading.Lock()
+
+    def load(self) -> None:
+        """At start-up: without the legacy shared secret, the signing keys must be readable now,
+        so a wrong SUPABASE_URL shows up at start, not at the first sign-in."""
+        if self._secret:
+            return  # tokens verify with the shared secret; keys stay optional and load lazily
+        try:
+            found = self._fetch(self.jwks_url).get("keys", [])
+        except Exception as exc:
+            raise SignInSetupError(SIGN_IN_KEYS_UNREADABLE) from exc
+        keys = {k.get("kid"): jwt.PyJWK(k).key for k in found if k.get("kid")}
+        if not keys:
+            raise SignInSetupError(SIGN_IN_KEYS_UNREADABLE)
+        with self._lock:
+            self._keys, self._fetched_at = keys, self._clock()
 
     def _key(self, kid: str | None) -> Any:
         with self._lock:

@@ -141,3 +141,19 @@ def test_auth_check_passes_in_demo_modes_and_reports_unreachable_keys() -> None:
         {"AUTH_MODE": "supabase", "SUPABASE_URL": PROJECT, "SUPABASE_SERVICE_ROLE_KEY": "x"}, down
     )
     assert not ok and "signing keys: unreachable (OSError)" in lines
+
+
+def test_signing_keys_are_checked_at_start_up() -> None:
+    from demo_server.supabase_auth import SIGN_IN_KEYS_UNREADABLE, SignInSetupError
+
+    def down(url: str) -> dict[str, Any]:
+        raise OSError(f"cannot reach {url}")
+
+    for fetch in (down, Keys()):
+        with pytest.raises(SignInSetupError) as caught:
+            Verifier(PROJECT, fetch=fetch).load()
+        assert str(caught.value) == SIGN_IN_KEYS_UNREADABLE and PROJECT not in str(caught.value)
+    ready = Verifier(PROJECT, fetch=Keys(JWK))
+    ready.load()  # keys read once at start; the first sign-in needs no fetch
+    shared: dict[str, Any] = {"hs256_secret": "made-up-shared-secret-value-123"}
+    Verifier(PROJECT, fetch=down, **shared).load()  # tokens verify with the shared secret
