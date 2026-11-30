@@ -257,3 +257,32 @@ def test_invalid_events_file_is_refused(tmp_path: Path) -> None:
     bad.write_text("events:\n  - {event_id: e1, name: X, nights: [2027-04-10]}\n")  # no source
     with pytest.raises(campus.CampusConfigError, match="not a valid events file"):
         campus.load(write(tmp_path, {**VALID, "event_nights": str(bad)}))
+
+
+def test_emergency_contacts_need_a_number_and_a_public_source(tmp_path: Path) -> None:
+    good = [
+        {
+            "label": "ESU police",
+            "tel": "+1 555-0100",
+            "source": "https://safety.example.edu/contacts",
+        }
+    ]
+    config = campus.load(write(tmp_path, {**VALID, "contacts": good}))
+    assert config.contacts == (
+        ("ESU police", "+1 555-0100", "https://safety.example.edu/contacts"),
+    )
+    assert config.public()["contacts"] == [
+        {
+            "label": "ESU police",
+            "tel": "+1 555-0100",
+            "source": "https://safety.example.edu/contacts",
+        }
+    ]
+    for bad, field in (
+        ({**good[0], "tel": "call us"}, r"contacts\[0\]\.tel"),
+        ({**good[0], "tel": "tel:5550100"}, r"contacts\[0\]\.tel"),
+        ({**good[0], "source": "http://safety.example.edu"}, r"contacts\[0\]\.source"),
+        ({"label": "x", "tel": "911"}, r"contacts\[0\]"),
+    ):
+        with pytest.raises(campus.CampusConfigError, match=field):
+            campus.load(write(tmp_path, {**VALID, "contacts": [bad]}))
