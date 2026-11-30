@@ -4,6 +4,7 @@ import { Pressable, ScrollView, Text, View, useColorScheme } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ActivityMap } from "../components/ActivityMap";
 import { EmergencyContacts } from "../components/EmergencyContacts";
+import { WhatToDoButton, WhatToDoSheet } from "../components/WhatToDo";
 import { AlertBanner, ThreadCard } from "../components/AlertCard";
 import { AreaCheck } from "../components/AreaCheck";
 import { CommunityNotes } from "../components/CommunityNotes";
@@ -48,6 +49,7 @@ export function ParentHome({
   onSettings: () => void;
 }) {
   const campus = useCampus();
+  const [guide, setGuide] = useState(false);
   const dark = useColorScheme() === "dark";
   const tone = dark ? "dark" : "light";
   const muted = dark ? "#c9bba9" : "#5c4f4a";
@@ -224,6 +226,8 @@ export function ParentHome({
           Get help
         </Text>
         <EmergencyContacts dark={dark} />
+        <WhatToDoButton dark={dark} onPress={() => setGuide(true)} />
+        <WhatToDoSheet visible={guide} dark={dark} onClose={() => setGuide(false)} />
         <Text accessibilityRole="header" className={ui.section}>
           Alerts
         </Text>

@@ -7,6 +7,7 @@ import { Pressable, ScrollView, Text, View, useColorScheme } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ActivityMap } from "../components/ActivityMap";
 import { EmergencyContacts } from "../components/EmergencyContacts";
+import { WhatToDoButton, WhatToDoSheet } from "../components/WhatToDo";
 import { AlertBanner, CheckInControls, ThreadCard } from "../components/AlertCard";
 import { CheckingInBadge } from "../components/CheckingInBadge";
 import { AreaCheck } from "../components/AreaCheck";
@@ -84,6 +85,7 @@ export function StudentHome({
   const dark = useColorScheme() === "dark";
   const token = session.token;
   const campus = useCampus();
+  const [guide, setGuide] = useState(false);
   const campusNow = useRef(campus); // read by the long-lived location watcher
   campusNow.current = campus;
   const [viewers, setViewers] = useState<string[]>([]);
@@ -448,6 +450,8 @@ export function StudentHome({
           Get help
         </Text>
         <EmergencyContacts dark={dark} />
+        <WhatToDoButton dark={dark} onPress={() => setGuide(true)} />
+        <WhatToDoSheet visible={guide} dark={dark} onClose={() => setGuide(false)} />
         <Text accessibilityRole="header" className={ui.section}>
           Alerts
         </Text>
