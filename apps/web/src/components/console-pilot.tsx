@@ -21,6 +21,12 @@ const KIND_WORDS: Record<string, string> = {
   push: "Alerts when the app is closed",
   background_location: "Location while the app is closed",
 };
+interface Feedback {
+  role: string;
+  text: string;
+  created_at: string;
+}
+
 const SURVEY_WORDS: Record<string, string> = { signup: "After sign-up", after_alert: "A day after an alert" };
 
 function seconds(value: number | null): string {
@@ -30,11 +36,16 @@ function seconds(value: number | null): string {
 /** The pilot on one page, in words and numbers. Counts and averages only, never a person. */
 export function ConsolePilot({ token }: { token: string }) {
   const [found, setFound] = useState<Pilot | null>(null);
+  const [feedback, setFeedback] = useState<Feedback[] | null>(null);
   useEffect(() => {
     let live = true;
     api<Pilot>("/api/console/pilot", token).then(
       (p) => live && setFound(p),
       () => live && setFound(null),
+    );
+    api<Feedback[]>("/api/console/feedback", token).then(
+      (f) => live && setFeedback(f),
+      () => live && setFeedback(null),
     );
     return () => {
       live = false;
@@ -90,6 +101,25 @@ export function ConsolePilot({ token }: { token: string }) {
               {s.means.length > 0 && `; averages ${s.means.join(", ")}`}.
             </p>
           ))
+        )}
+      </section>
+      <section>
+        <h3 className="font-medium">Feedback from the app</h3>
+        <p className="text-xs text-muted-foreground">Newest first. Role and time only, never who sent it.</p>
+        {!feedback || feedback.length === 0 ? (
+          <p className="text-muted-foreground">{feedback ? "No feedback yet." : "Feedback is not available right now."}</p>
+        ) : (
+          <ul className="mt-2 space-y-2">
+            {feedback.map((f) => (
+              <li key={`${f.created_at}-${f.role}`} className="rounded-md border p-2">
+                <p className="text-xs text-muted-foreground">
+                  {f.role === "parent" ? "Parent" : "Student"} ·{" "}
+                  <time dateTime={f.created_at}>{new Date(f.created_at).toLocaleString()}</time>
+                </p>
+                <p className="mt-1 whitespace-pre-wrap break-words">{f.text}</p>
+              </li>
+            ))}
+          </ul>
         )}
       </section>
     </div>
