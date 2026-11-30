@@ -1,6 +1,7 @@
 import { Fragment } from "react";
 import { useCampus } from "../client";
 import { placeName, region } from "../campus";
+import { thinLabels } from "../labels";
 import { Text, View } from "react-native";
 import MapView, { Marker, Polyline } from "react-native-maps";
 import {
@@ -83,12 +84,14 @@ export function ActivityMap({
           </Fragment>
         ));
       })}
-      {features
-        .filter((feature) => levelFor(feature, window).level === "high")
-        .map((feature) => (
+      {thinLabels(
+        features
+          .filter((feature) => levelFor(feature, window).level === "high")
+          .map((feature) => ({ id: feature.id, feature, ...middle(feature) })),
+      ).map(({ feature, latitude, longitude }) => (
           <Marker
             key={`${feature.id}-label`}
-            coordinate={middle(feature)}
+            coordinate={{ latitude, longitude }}
             anchor={{ x: 0.5, y: 1.2 }}
             tracksViewChanges={false}
             onPress={() => onSelect(feature)}
