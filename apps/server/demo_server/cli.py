@@ -63,8 +63,13 @@ def main(argv: list[str] | None = None) -> int:
         import uvicorn
 
         from demo_server.app import create_app
+        from demo_server.store import DatabaseUnavailableError
 
-        app = create_app(Settings(live_feed=live_feed_on(args.no_live_feed)))
+        try:
+            app = create_app(Settings(live_feed=live_feed_on(args.no_live_feed)))
+        except DatabaseUnavailableError as e:
+            print(e)  # plain words only: never the URL or the driver's message
+            return 1
         uvicorn.run(app, host="127.0.0.1", port=PORT, access_log=False, ws_max_size=65536)
     elif args.command == "seed":
         settings = Settings()
