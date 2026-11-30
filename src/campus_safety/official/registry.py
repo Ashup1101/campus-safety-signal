@@ -65,6 +65,7 @@ def _poller(
     p = dict(config.params)
     common: dict[str, Any] = {
         "all_clear_words": config.all_clear_words,
+        "category": config.category,
         "test_only": config.test_only,
         **({"interval_seconds": p["interval_seconds"]} if "interval_seconds" in p else {}),
         **extra,
@@ -116,6 +117,7 @@ def build(
                 [s for s in secrets if s],
                 test_only=config.test_only,
                 all_clear_words=config.all_clear_words,
+                category=config.category,  # type: ignore[arg-type]  # checked by the loader
                 **extra,
             )
             registry.webhooks[config.name] = hook

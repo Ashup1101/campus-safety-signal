@@ -596,6 +596,7 @@ class Hub:
             "kind": alert.kind,
             "status": alert.status,
             "verification": alert.verification,
+            "category": alert.alert_kind,
             "text": alert.text,
             "official_at": alert.official_at.isoformat() if alert.official_at else None,
             "received_at": received.isoformat(),

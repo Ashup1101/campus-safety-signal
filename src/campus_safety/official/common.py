@@ -15,7 +15,7 @@ from datetime import UTC, datetime
 from html.parser import HTMLParser
 
 from campus_safety import events, fetch
-from campus_safety.official.alerts import OfficialAlert, SourceKind
+from campus_safety.official.alerts import Category, OfficialAlert, SourceKind
 
 MAX_TEXT_CHARS = 4000
 INTERVAL_SECONDS = 60.0
@@ -153,6 +153,7 @@ def to_alert(
     kind: SourceKind,
     all_clear_words: tuple[str, ...],
     test_only: bool = False,
+    category: Category = "emergency",
 ) -> OfficialAlert:
     """The OfficialAlert for an item (text cleaned, never rewritten). Exercises and test-only
     sources use the drill verification, which reaches test accounts only. Raises TooLongError."""
@@ -166,6 +167,7 @@ def to_alert(
         external_id=item.external_id,
         link=item.link,
         all_clear_words=all_clear_words,
+        category=category,
     )
 
 
@@ -216,6 +218,7 @@ class PollingSource:
         interval_seconds: float = INTERVAL_SECONDS,
         all_clear_words: tuple[str, ...] = (),
         test_only: bool = False,
+        category: Category = "emergency",
         sleep: Sleep = asyncio.sleep,
         now: Now = _utc_now,
         calendar: events.Calendar | None = None,
@@ -223,6 +226,7 @@ class PollingSource:
         self.name = name
         self._calendar = calendar  # the campus's late nights and event nights (IU's when None)
         self.all_clear_words, self.test_only = all_clear_words, test_only
+        self.category: Category = category
         self._interval = interval_seconds
         self._sleep, self._now = sleep, now
         self._baseline = Baseline(name)
@@ -261,6 +265,7 @@ class PollingSource:
                         kind=self.kind,
                         all_clear_words=self.all_clear_words,
                         test_only=self.test_only,
+                        category=self.category,
                     )
                 )
             except TooLongError:

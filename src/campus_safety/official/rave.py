@@ -19,7 +19,7 @@ from zoneinfo import ZoneInfo
 from campus_safety import events, fetch
 from campus_safety.lake import bronze
 from campus_safety.lake.storage import Lake
-from campus_safety.official.alerts import OfficialAlert, SourceKind
+from campus_safety.official.alerts import Category, OfficialAlert, SourceKind
 from campus_safety.official.common import Health, LayoutError
 
 URL = "https://emergency.iu.edu/rave/index.html"
@@ -124,6 +124,7 @@ class RaveFeedSource:
         all_clear_words: tuple[str, ...] = ("Normal",),
         test_only: bool = False,
         calendar: events.Calendar | None = None,
+        category: Category = "emergency",
         get: Get | None = None,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
@@ -132,6 +133,7 @@ class RaveFeedSource:
         self._interval = interval_seconds
         self.all_clear_words, self.test_only = all_clear_words, test_only
         self._calendar = calendar  # the page shows local times in the campus's time zone
+        self.category: Category = category
         self._lake = lake
         self._get = get
         self._sleep = sleep
@@ -194,6 +196,7 @@ class RaveFeedSource:
                 external_id=alert.key[2],
                 link=self.url,
                 all_clear_words=self.all_clear_words,
+                category=self.category,
             )
             for alert in relay
         ]

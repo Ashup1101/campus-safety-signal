@@ -52,7 +52,8 @@ _TOP = {
     "resources",
     "alert_sources",
 }
-_SOURCE = {"name", "kind", "enabled", "test_only", "all_clear_words", "params"}
+_SOURCE = {"name", "kind", "enabled", "test_only", "all_clear_words", "category", "params"}
+CATEGORIES = ("emergency", "weather")
 _NAME = re.compile(r"^[a-z][a-z0-9_]{0,39}$")
 
 
@@ -167,6 +168,7 @@ class SourceConfig:
     test_only: bool
     all_clear_words: tuple[str, ...]
     params: Mapping[str, Any]
+    category: str = "emergency"  # "weather" for a weather feed (people can mute it separately)
 
     def secret_envs(self) -> tuple[str, ...]:
         """Environment-variable names this source reads its secrets from, in config order."""
@@ -270,8 +272,17 @@ def _source(index: int, raw: object, seen: set[str]) -> SourceConfig:
         enabled=_flag(f"{at}.enabled", raw.get("enabled"), True),
         test_only=_flag(f"{at}.test_only", raw.get("test_only"), False),
         all_clear_words=clear,
+        category=_category(at, raw.get("category")),
         params=_params(f"{at}.params", kind, raw.get("params")),
     )
+
+
+def _category(at: str, value: object) -> str:
+    if value is None:
+        return "emergency"
+    if value not in CATEGORIES:
+        raise CampusConfigError(f"{at}.category: must be one of {', '.join(CATEGORIES)}")
+    return str(value)
 
 
 def _all_clear(at: str, words: object) -> tuple[str, ...]:
