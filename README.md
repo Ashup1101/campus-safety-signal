@@ -50,6 +50,10 @@ uv run lake coverage                      # which dates the history covers
 ```
 
 `make infra-plan` and `make infra-apply` read `AWS_PROFILE` and `AWS_REGION` from `.env`.
+If the demo server cannot reach its Postgres database at start (a paused Supabase project, say), it
+retries for about 30 seconds and then stops with a plain message; start it again once the database
+is up. In Supabase sign-in mode it also checks at start that it can read the sign-in keys from
+`SUPABASE_URL`.
 Data, notes, and secrets stay local and are gitignored.
 
 ## Add a campus
