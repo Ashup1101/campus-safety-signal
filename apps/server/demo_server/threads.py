@@ -71,3 +71,9 @@ class Threads:
             self._keys = {i: k for i, k in self._keys.items() if k != key}
             return current.id, True
         return current.id, False
+
+    def close(self, thread_id: str) -> None:
+        """Forget an open thread closed from outside (a weather warning that expired)."""
+        for key in [k for k, o in self._open.items() if o.id == thread_id]:
+            del self._open[key]
+            self._keys = {i: k for i, k in self._keys.items() if k != key}

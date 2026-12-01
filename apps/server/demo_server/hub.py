@@ -599,16 +599,52 @@ class Hub:
             )
         return True
 
-    async def publish(self, alert: OfficialAlert) -> dict[str, Any]:
-        """Store the alert (descriptions removed) and send it verbatim to every eligible device
-        in one pass."""
-        received = datetime.now(UTC)
-        alert_id = uuid.uuid4().hex[:12]
-        thread_id, closed = self.threads.assign(alert, received)
-        if not closed:
-            self._live[thread_id] = alert.test_only
-        self.store.add_alert(alert_id, alert, received, thread_id)
-        body = {
+    async def expire(self, now: datetime) -> int:
+        """Close every thread whose latest alert's end time has passed: one "Expired" message,
+        same words, same thread, same audience, stored so a reload shows the card closed. No push.
+        Reads the store, so a restart still closes them. Never looks at the text."""
+        closed = 0
+        for row in await asyncio.to_thread(self.store.latest_with_expiry):
+            status = str(row["status"]).lower()
+            ends = datetime.fromisoformat(str(row["expires_at"]))
+            if status in ("expired", "cancel") or ends > now:
+                continue
+            thread_id = str(row["thread_id"])
+            category = row["category"] if row["category"] in ("emergency", "weather") else "weather"
+            alert = OfficialAlert(
+                source=str(row["source"]),
+                kind=row["kind"],  # type: ignore[arg-type]  # stored from a SourceKind
+                text=str(row["text"]),
+                verification=row["verification"],  # type: ignore[arg-type]
+                official_at=ends,
+                status="Expired",
+                link=row["link"],  # type: ignore[arg-type]
+                category=category,  # type: ignore[arg-type]
+                event=row["event"],  # type: ignore[arg-type]
+                sender_name=row["sender_name"],  # type: ignore[arg-type]
+                expires_at=ends,
+            )
+            received = datetime.now(UTC)
+            alert_id = uuid.uuid4().hex[:12]
+            self.threads.close(thread_id)
+            self.store.add_alert(alert_id, alert, received, thread_id)
+            body = self._alert_body(alert_id, thread_id, True, alert, received)
+            await self._to_audience(alert.test_only, {"type": "alert", "alert": body})
+            await self._close_thread(thread_id)
+            closed += 1
+        if closed:
+            log.info("%d weather warnings expired", closed)
+        return closed
+
+    def _alert_body(
+        self,
+        alert_id: str,
+        thread_id: str,
+        closed: bool,
+        alert: OfficialAlert,
+        received: datetime,
+    ) -> dict[str, Any]:
+        return {
             "id": alert_id,
             "thread_id": thread_id,
             "closed": closed,
@@ -626,16 +662,31 @@ class Hub:
             "sender_name": alert.sender_name,
             "expires_at": alert.expires_at.isoformat() if alert.expires_at else None,
         }
+
+    async def _to_audience(self, test_only: bool, message: dict[str, Any]) -> int:
         targets = [
             peer
             for account_id, peers in self._peers.items()
-            if not alert.test_only or self._accounts[account_id].is_test
+            if not test_only or self._accounts[account_id].is_test
             for peer in list(peers)
         ]
-        await asyncio.gather(*(self._safe(p, {"type": "alert", "alert": body}) for p in targets))
+        await asyncio.gather(*(self._safe(p, message) for p in targets))
+        return len(targets)
+
+    async def publish(self, alert: OfficialAlert) -> dict[str, Any]:
+        """Store the alert (descriptions removed) and send it verbatim to every eligible device
+        in one pass."""
+        received = datetime.now(UTC)
+        alert_id = uuid.uuid4().hex[:12]
+        thread_id, closed = self.threads.assign(alert, received)
+        if not closed:
+            self._live[thread_id] = alert.test_only
+        self.store.add_alert(alert_id, alert, received, thread_id)
+        body = self._alert_body(alert_id, thread_id, closed, alert, received)
+        sent = await self._to_audience(alert.test_only, {"type": "alert", "alert": body})
         if closed:
             await self._close_thread(thread_id)
-        log.info("%s alert sent to %d devices", alert.kind, len(targets))
+        log.info("%s alert sent to %d devices", alert.kind, sent)
         if self.push is not None:  # closed apps get the same words, right after the socket relay
             muted = self.store.muted(alert.alert_kind)  # the in-app list still shows it to them
             family = [

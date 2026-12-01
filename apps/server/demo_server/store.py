@@ -1156,6 +1156,19 @@ class Store:
         return [dict(zip(keys, row, strict=True)) for row in rows]
 
     @_locked
+    def latest_with_expiry(self) -> list[dict[str, object]]:
+        """Each thread's latest alert when that alert carries an end time (weather warnings)."""
+        rows = self._db.execute(
+            "select a.thread_id, a.source, a.kind, a.status, a.verification, a.stored_text,"
+            " a.link, a.category, a.event, a.sender_name, a.expires_at from alerts a"
+            " where a.expires_at is not null and a.received_at ="
+            " (select max(b.received_at) from alerts b where b.thread_id = a.thread_id)"
+        )
+        keys = ["thread_id", "source", "kind", "status", "verification", "text", "link"]
+        keys += ["category", "event", "sender_name", "expires_at"]
+        return [dict(zip(keys, row, strict=True)) for row in rows]
+
+    @_locked
     def metric_rows(
         self,
     ) -> tuple[list[tuple[Any, ...]], list[tuple[Any, ...]], list[tuple[Any, ...]]]:
