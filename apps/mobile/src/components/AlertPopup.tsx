@@ -9,7 +9,8 @@ import { EmergencyContacts } from "./EmergencyContacts";
 import { pressed, ui } from "./ui";
 import { WhatToDo, WhatToDoButton } from "./WhatToDo";
 
-/** Alert messages already shown in a pop-up while the app runs (survives leaving the home). */
+/** Alert messages already shown in a pop-up while the app runs (survives leaving the home;
+ * cleared on sign-out, so another account on this phone gets its own pop-up). */
 export const shownAlerts = new Set<string>();
 
 // The live alert, full screen: the official words exactly as sent, the area, the times, check-in
