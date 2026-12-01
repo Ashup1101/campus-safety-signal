@@ -77,7 +77,8 @@ export function AlertPopup({
                       <Text accessibilityRole="header" className={ui.section}>
                         Notes from students nearby
                       </Text>
-                      <View className="rounded-2xl bg-card p-4 dark:bg-card-dark">{notes}</View>
+                      {/* pt-1: the notes block brings its own 12 pt top margin */}
+                      <View className="rounded-card bg-card px-4 pb-4 pt-1 dark:bg-card-dark">{notes}</View>
                     </>
                   )}
                   <Text accessibilityRole="header" className={ui.section}>
