@@ -4,7 +4,17 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-const FILES = ["screens/StudentHome.tsx", "screens/ParentHome.tsx", "screens/Settings.tsx", "components/AlertCard.tsx"];
+const FILES = [
+  "screens/StudentHome.tsx",
+  "screens/ParentHome.tsx",
+  "screens/Settings.tsx",
+  "components/AlertCard.tsx",
+  // v19: the alert pop-up, call buttons, What to do and feedback.
+  "components/AlertPopup.tsx",
+  "components/EmergencyContacts.tsx",
+  "components/WhatToDo.tsx",
+  "components/Feedback.tsx",
+];
 
 function pressables(source) {
   const found = [];
