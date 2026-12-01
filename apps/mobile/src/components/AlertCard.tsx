@@ -30,6 +30,7 @@ import {
   type Tone,
 } from "../shared/api";
 import tokens from "../shared/tokens.json";
+import { toneColors } from "../alertTone";
 import { Stripe } from "./Scoreboard";
 
 const ICONS: Record<Tone, typeof ShieldAlert> = {
@@ -40,12 +41,7 @@ const ICONS: Record<Tone, typeof ShieldAlert> = {
 };
 
 function colors(tone: Tone, dark: boolean) {
-  const entry = tokens.alert[tone];
-  return {
-    accent: dark ? entry.dark : entry.light,
-    soft: dark ? entry.softDark : entry.softLight,
-    label: entry.label,
-  };
+  return { ...toneColors(tokens.alert[tone], dark), label: tokens.alert[tone].label };
 }
 
 // One card per incident: IU's latest words, its updates beneath, and the all-clear closing it.
@@ -82,7 +78,7 @@ function AreaSketch({ features, area, accent, faint }: { features: SegmentFeatur
   return (
     <View className="mt-3">
       <View className="overflow-hidden rounded-lg bg-background/60 dark:bg-background-dark/60">
-        <Svg width="100%" height={136} viewBox="0 0 240 120" accessibilityLabel={`Sketch of the area: ${streets}`}>
+        <Svg width="100%" height={180} viewBox="0 0 240 120" accessibilityLabel={`Sketch of the area: ${streets}`}>
           {paths
             .filter((p) => p.inArea)
             .map((p) => (
@@ -145,7 +141,7 @@ export function ThreadCard({
       <View className="p-4">
         <View className="mb-1.5 flex-row items-center">
           <Icon size={16} color={shown.accent} />
-          <Text className="ml-1.5 text-xs font-semibold" style={{ color: shown.accent }}>
+          <Text className="ml-1.5 text-caption font-semibold" style={{ color: shown.text }}>
             {label}
           </Text>
           {live && (
@@ -155,21 +151,21 @@ export function ThreadCard({
               accessibilityLabel="Live"
             >
               <LiveDot color={shown.accent} />
-              <Text className="ml-1 text-xs font-semibold" style={{ color: shown.accent }}>
+              <Text className="ml-1 text-caption font-semibold" style={{ color: shown.text }}>
                 Live
               </Text>
             </View>
           )}
           <Text
-            className="ml-auto text-xs text-muted-foreground dark:text-muted-foreground-dark"
+            className="ml-auto text-caption text-muted-foreground dark:text-muted-foreground-dark"
             style={{ fontVariant: ["tabular-nums"] }}
           >
             {clockTime(latest.received_at)}
           </Text>
         </View>
-        <Text className="text-[17px] font-medium leading-6 text-foreground dark:text-foreground-dark">{latest.text}</Text>
+        <Text className="text-section text-foreground dark:text-foreground-dark">{latest.text}</Text>
         <View className="mt-2 flex-row flex-wrap items-center">
-          <Text className="text-xs text-muted-foreground dark:text-muted-foreground-dark">
+          <Text className="text-caption text-muted-foreground dark:text-muted-foreground-dark">
             Sent {clockTime(latest.official_at)} · received {clockTime(latest.received_at)}
           </Text>
           {latest.link && (
@@ -182,7 +178,7 @@ export function ThreadCard({
               style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1 })}
             >
               <ExternalLink size={12} color={shown.accent} />
-              <Text className="ml-1 text-xs" style={{ color: shown.accent }}>
+              <Text className="ml-1 text-caption" style={{ color: shown.text }}>
                 Source
               </Text>
             </Pressable>

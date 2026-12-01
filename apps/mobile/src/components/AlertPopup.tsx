@@ -1,6 +1,7 @@
 import { X } from "lucide-react-native";
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { AccessibilityInfo, Modal, Pressable, ScrollView, Text, View, findNodeHandle } from "react-native";
+import { useReducedMotion } from "react-native-reanimated";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import type { AlertThread, SegmentFeature } from "../shared/api";
 import tokens from "../shared/tokens.json";
@@ -33,6 +34,7 @@ export function AlertPopup({
   children?: ReactNode; // inside the card: the student's check-in buttons
 }) {
   const [guide, setGuide] = useState(false);
+  const reduce = useReducedMotion(); // Reduce Motion: the sheet fades in instead of sliding
   const heading = useRef<ComponentRef<typeof Text>>(null);
   const open = thread !== null;
   useEffect(() => {
@@ -47,7 +49,7 @@ export function AlertPopup({
   }, [open, thread?.latest.id]);
   const muted = dark ? "#c9bba9" : "#5c4f4a";
   return (
-    <Modal visible={open} animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
+    <Modal visible={open} animationType={reduce ? "fade" : "slide"} presentationStyle="fullScreen" onRequestClose={onClose}>
       {/* A full-screen Modal is its own native window: the app's provider reports zero insets here,
           so the header slid under the status bar and the camera. Measure this window instead. */}
       <SafeAreaProvider>

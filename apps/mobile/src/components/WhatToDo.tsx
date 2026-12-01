@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight, ExternalLink, LifeBuoy, X } from "lucide-react-native";
 import { useState } from "react";
 import { Linking, Modal, Pressable, ScrollView, Text, View } from "react-native";
+import { useReducedMotion } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { FIRST_STEP, GUIDANCE, type GuidanceTopic } from "../shared/guidance";
 import { pressed, ui } from "./ui";
@@ -76,8 +77,9 @@ export function WhatToDo({ dark, onBack }: { dark: boolean; onBack?: () => void 
 
 /** The guidance as a full sheet over the current screen, with Close. */
 export function WhatToDoSheet({ visible, dark, onClose }: { visible: boolean; dark: boolean; onClose: () => void }) {
+  const reduce = useReducedMotion(); // Reduce Motion: the sheet fades in instead of sliding
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+    <Modal visible={visible} animationType={reduce ? "fade" : "slide"} presentationStyle="pageSheet" onRequestClose={onClose}>
       <SafeAreaView className="flex-1 bg-background dark:bg-background-dark" edges={["top", "bottom"]}>
         <View className="flex-row items-center px-4 pt-2">
           <Text accessibilityRole="header" className={`flex-1 ${ui.title}`}>
