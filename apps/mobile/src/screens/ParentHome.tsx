@@ -35,6 +35,7 @@ import {
 import { ui } from "../components/ui";
 import tokens from "../shared/tokens.json";
 import { Card } from "../components/ui/Card";
+import { OfflineBanner } from "../components/OfflineBanner";
 import { Button } from "../components/ui/Button";
 import { brandColor } from "../campus";
 import { splitThreads } from "../homeOrder";
@@ -125,7 +126,7 @@ export function ParentHome({
   }, [token, attempt]);
 
   const nameOf = (id: string) => students.find((s) => s.id === id)?.name ?? "Your student";
-  const { send, connected } = useSocket(token, (message) => {
+  const { send, connected, status } = useSocket(token, (message) => {
     switch (message.type) {
       case "hello":
         setStudents(message.students ?? []);
@@ -212,6 +213,7 @@ export function ParentHome({
           </Pressable>
         </View>
       </View>
+      <OfflineBanner status={status} dark={dark} />
       {banner && <AlertBanner alert={banner} dark={dark} onClose={() => setBanner(null)} />}
       <AlertPopup
         thread={popupThread}

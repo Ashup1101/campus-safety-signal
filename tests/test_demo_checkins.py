@@ -169,3 +169,19 @@ def test_console_sees_check_in_counts_never_content(tmp_path: Path) -> None:
             board = client.get("/api/latency", headers=console).json()
     assert board[0]["thread_id"] == thread and board[0]["check_ins"] == 1
     assert "my room" not in str(board) and "sheltering" not in str(board)
+
+
+def test_a_resent_check_in_with_the_same_client_id_reaches_family_once(store: Store) -> None:
+    async def scenario() -> Peer:
+        hub, mom = Hub(store, Clock(), {}), Peer()
+        await hub.join(acc(store, "parent_mom"), mom)
+        thread = (await hub.publish(official()))["thread_id"]
+        student = acc(store, "student_sam")
+        message = {"type": "check_in", "thread_id": thread, "state": "safe", "client_id": "c-1"}
+        await hub.message(student, dict(message))  # sent once from the offline queue...
+        await hub.message(student, dict(message))  # ...and again after a reconnect
+        await hub.message(student, {**message, "client_id": "c-2"})  # a new tap still counts
+        return mom
+
+    mom = asyncio.run(scenario())
+    assert len(mom.of("check_in")) == 2

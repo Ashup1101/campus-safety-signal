@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { OFFLINE_AFTER_MS, connectionState, reconnectDelay } from "./connection";
+import { Outbox } from "./outbox";
+
+const newId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 import { IU, withDefaults, type Campus } from "./shared/campus";
 import type { Account, ClientMessage, ServerMessage } from "./shared/api";
 
@@ -107,9 +110,16 @@ export function useSocket(token: string, onMessage: (message: ServerMessage, sen
     const timer = setTimeout(() => setNow(Date.now()), OFFLINE_AFTER_MS);
     return () => clearTimeout(timer);
   }, [lostAt]);
-  const send = useCallback<Send>((message) => {
-    if (socket.current?.readyState === WebSocket.OPEN) socket.current.send(JSON.stringify(message));
-  }, []);
+  // Answers tapped while offline wait here (memory only) and go out once on reconnect (outbox.ts).
+  const outbox = useRef(new Outbox<ClientMessage>(newId)).current;
+  const send = useCallback<Send>(
+    (message) => {
+      const ready = outbox.prepare(message);
+      if (socket.current?.readyState === WebSocket.OPEN) socket.current.send(JSON.stringify(ready));
+      else if (outbox.queueable(ready)) outbox.hold(ready);
+    },
+    [outbox],
+  );
   useEffect(() => {
     handler.current = onMessage;
   });
@@ -124,6 +134,7 @@ export function useSocket(token: string, onMessage: (message: ServerMessage, sen
         attempt = 0;
         setConnected(true);
         setLostAt(null);
+        for (const held of outbox.drain()) ws.send(JSON.stringify(held));
       };
       ws.onmessage = (event) => handler.current(JSON.parse(String(event.data)) as ServerMessage, send);
       ws.onclose = () => {
@@ -138,7 +149,7 @@ export function useSocket(token: string, onMessage: (message: ServerMessage, sen
       clearTimeout(retry);
       socket.current?.close();
     };
-  }, [token, send]);
+  }, [token, send, outbox]);
   const status = connectionState({ connected, lostAt, now });
   return { send, connected, status };
 }

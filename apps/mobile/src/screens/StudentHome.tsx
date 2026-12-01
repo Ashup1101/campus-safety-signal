@@ -56,6 +56,7 @@ import {
 } from "../shared/api";
 import tokens from "../shared/tokens.json";
 import { Card } from "../components/ui/Card";
+import { OfflineBanner } from "../components/OfflineBanner";
 import { splitThreads } from "../homeOrder";
 
 Notifications.setNotificationHandler({
@@ -198,7 +199,7 @@ export function StudentHome({
     };
   }, [token, attempt]);
 
-  const { send, connected } = useSocket(token, (message, reply) => {
+  const { send, connected, status } = useSocket(token, (message, reply) => {
     switch (message.type) {
       case "hello": {
         setViewers(message.viewers ?? []);
@@ -386,6 +387,7 @@ export function StudentHome({
           <LogOut size={18} color={muted} />
         </Pressable>
       </View>
+      <OfflineBanner status={status} dark={dark} />
       {banner && <AlertBanner alert={banner} dark={dark} onClose={() => setBanner(null)} />}
       <AlertPopup
         thread={popupThread}
