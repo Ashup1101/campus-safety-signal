@@ -138,3 +138,56 @@ def test_items_hand_their_weather_fields_to_the_alert() -> None:
         until,
         ("w0",),
     )
+
+
+def test_expired_warnings_close_once_for_the_same_audience_even_after_a_restart(
+    tmp_path: Path,
+) -> None:
+    import asyncio
+    from datetime import timedelta
+
+    from demo_server.hub import Clock, Hub
+    from demo_server.seed import ACCOUNTS
+    from demo_server.store import Store
+
+    store = Store(tmp_path / "demo.sqlite3")
+    for account in ACCOUNTS:
+        store.add_account(account)
+    until = datetime(2026, 11, 30, 1, 45, tzinfo=UTC)
+    hub = Hub(store, Clock(), {})
+    real = asyncio.run(
+        hub.publish(
+            alert(
+                source="fema_ipaws",
+                kind="ipaws",
+                category="weather",
+                external_id="w1",
+                event="Tornado Warning",
+                expires_at=until,
+            )
+        )
+    )
+    test = asyncio.run(
+        hub.publish(
+            alert(
+                source="esu_weather",
+                kind="ipaws",
+                verification="drill",
+                category="weather",
+                external_id="t1",
+                expires_at=until + timedelta(minutes=30),
+            )
+        )
+    )
+    asyncio.run(hub.publish(alert(text="Made-up campus alert.")))  # no end time: never expires
+    assert asyncio.run(hub.expire(until - timedelta(seconds=1))) == 0
+    restarted = Hub(store, Clock(), {})  # the store, not memory, says what is still open
+    assert asyncio.run(restarted.expire(until + timedelta(seconds=1))) == 1
+    assert asyncio.run(restarted.expire(until + timedelta(minutes=5))) == 0  # once only
+    assert asyncio.run(restarted.expire(until + timedelta(hours=1))) == 1
+    rows = store.alerts(include_test=True)
+    expired = [r for r in rows if r["status"] == "Expired"]
+    assert {r["thread_id"] for r in expired} == {real["thread_id"], test["thread_id"]}
+    assert all(r["text"] == "Made-up alert." for r in expired)  # the same words, never new ones
+    public = [r for r in store.alerts(include_test=False) if r["status"] == "Expired"]
+    assert [r["thread_id"] for r in public] == [real["thread_id"]]  # test-only stays test-only

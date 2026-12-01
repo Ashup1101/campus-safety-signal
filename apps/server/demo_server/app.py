@@ -70,6 +70,7 @@ from demo_server.supabase_auth import Session, SessionError, Verifier
 # The web app runs on 3100 (3000 is often taken by other local projects).
 log = logging.getLogger(__name__)
 ORIGINS = ["http://localhost:3100", "http://127.0.0.1:3100"]
+EXPIRY_CHECK_SECONDS = 30.0  # weather warnings: how often ended ones are closed
 
 
 class Login(BaseModel):
@@ -225,10 +226,20 @@ def create_app(
             )
             await asyncio.sleep(every)
 
+    async def expire_warnings(every: float = EXPIRY_CHECK_SECONDS) -> None:
+        """Weather warnings end by expiring: close their cards once the end time passes."""
+        while True:
+            try:
+                await hub.expire(datetime.now(UTC))
+            except Exception as e:  # one bad check never stops the loop
+                log.warning("expiry check failed: %s", type(e).__name__)
+            await asyncio.sleep(every)
+
     @contextlib.asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         tasks = [asyncio.create_task(relay(source)) for source in sources]
         tasks.append(asyncio.create_task(scheduler.run()))
+        tasks.append(asyncio.create_task(expire_warnings()))
         if supabase:
             tasks.append(asyncio.create_task(retry_auth_deletions()))
         yield
