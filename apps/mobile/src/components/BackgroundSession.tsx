@@ -6,6 +6,7 @@ import { CONSENT_TEXT, consentsApi } from "../consents";
 import { HOME, HOME_RADIUS_M } from "../geo";
 import type { SegmentFeature, TimeWindow } from "../shared/api";
 import { ui } from "./ui";
+import { Card } from "./ui/Card";
 
 /** Keep "Share until I'm home" and heads-ups working with the app closed (development build).
  * Turning it on is the background-location consent; it ends by itself within 2 hours. */
@@ -39,7 +40,7 @@ export function BackgroundSession({
     setNote(problem ?? "Running for up to 2 hours. It stops when you get home.");
   };
   return (
-    <View className={ui.card}>
+    <Card className="mt-3">
       <View className="flex-row items-center gap-3">
         <Text className="flex-1 font-semibold text-foreground dark:text-foreground-dark">Keep working when the app is closed</Text>
         <Switch accessibilityLabel="Keep working when the app is closed" value={running} onValueChange={change} />
@@ -53,6 +54,6 @@ export function BackgroundSession({
         <Text className={`mt-2 ${ui.note}`}>{CONSENT_TEXT.background_location.body}</Text>
       )}
       {note && <Text className={`mt-1 ${ui.note}`}>{note}</Text>}
-    </View>
+    </Card>
   );
 }
