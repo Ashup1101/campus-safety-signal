@@ -89,3 +89,52 @@ def test_the_store_and_socket_carry_the_kind(tmp_path: Path) -> None:
     assert body["category"] == "weather"
     (row,) = store._db.execute("select category from alerts").fetchall()
     assert row[0] == "weather"
+
+
+def test_weather_fields_are_stored_sent_and_listed(tmp_path: Path) -> None:
+    import asyncio
+
+    from demo_server.hub import Clock, Hub
+    from demo_server.store import Store
+
+    store = Store(tmp_path / "demo.sqlite3")
+    hub = Hub(store, Clock(), {})
+    until = datetime(2026, 11, 30, 1, 45, tzinfo=UTC)
+    body = asyncio.run(
+        hub.publish(
+            alert(
+                kind="ipaws",
+                category="weather",
+                event="Tornado Warning",
+                sender_name="NWS Indianapolis IN",
+                expires_at=until,
+            )
+        )
+    )
+    assert (body["event"], body["sender_name"]) == ("Tornado Warning", "NWS Indianapolis IN")
+    assert body["expires_at"] == until.isoformat()
+    asyncio.run(hub.publish(alert(text="Made-up campus alert.")))
+    plain, weather = store.alerts(include_test=False)
+    assert (plain["event"], plain["sender_name"], plain["expires_at"]) == (None, None, None)
+    assert weather["event"] == "Tornado Warning" and weather["expires_at"] == until.isoformat()
+
+
+def test_items_hand_their_weather_fields_to_the_alert() -> None:
+    until = datetime(2026, 11, 30, 1, 45, tzinfo=UTC)
+    item = Item(
+        "w1",
+        "Made-up warning.",
+        NOW,
+        "Extreme",
+        expires=until,
+        references=("w0",),
+        event="Tornado Warning",
+        sender_name="NWS Indianapolis IN",
+    )
+    made = common.to_alert(item, source="fema_ipaws", kind="ipaws", all_clear_words=("Cancel",))
+    assert (made.event, made.sender_name, made.expires_at, made.references) == (
+        "Tornado Warning",
+        "NWS Indianapolis IN",
+        until,
+        ("w0",),
+    )

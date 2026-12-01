@@ -177,6 +177,10 @@ def to_alert(
         link=item.link,
         all_clear_words=all_clear_words,
         category=category,
+        event=item.event,
+        sender_name=item.sender_name,
+        expires_at=item.expires,
+        references=item.references,
     )
 
 

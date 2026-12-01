@@ -29,6 +29,11 @@ class OfficialAlert:
     # The source's own all-clear status words; only these close a thread (never inferred from text).
     all_clear_words: tuple[str, ...] = ("Normal",)
     category: Category = "emergency"  # the source's kind of alert (a weather feed says "weather")
+    # Weather warnings (v22, CAP): event name, issuer, end time and the earlier messages updated.
+    event: str | None = None
+    sender_name: str | None = None
+    expires_at: datetime | None = None
+    references: tuple[str, ...] = ()
 
     @property
     def test_only(self) -> bool:

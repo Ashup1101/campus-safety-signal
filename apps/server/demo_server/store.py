@@ -91,7 +91,10 @@ create table if not exists alerts (
     link text,
     thread_id text,
     external_id text,
-    category text
+    category text,
+    event text,
+    sender_name text,
+    expires_at text
 );
 create table if not exists deliveries (
     alert_id text not null references alerts (id),
@@ -367,6 +370,9 @@ class Store:
             )
             if "category" not in columns:  # v19: emergency | weather | drill (null on old rows)
                 self._db.execute("alter table alerts add column category text")
+            for column in ("event", "sender_name", "expires_at"):  # v22 weather (null otherwise)
+                if column not in columns:
+                    self._db.execute(f"alter table alerts add column {column} text")
 
     def _add_account_columns(self) -> None:
         """Databases from before sign-up: add email and self_service; old rows keep working."""
@@ -1044,8 +1050,9 @@ class Store:
         with self._db:
             self._db.execute(
                 "insert into alerts (id, source, kind, status, verification, test_only,"
-                " official_at, received_at, stored_text, link, thread_id, external_id, category)"
-                " values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                " official_at, received_at, stored_text, link, thread_id, external_id, category,"
+                " event, sender_name, expires_at)"
+                " values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     alert_id,
                     alert.source,
@@ -1060,6 +1067,9 @@ class Store:
                     thread_id,
                     alert.external_id,
                     alert.alert_kind,
+                    alert.event,
+                    alert.sender_name,
+                    alert.expires_at.isoformat() if alert.expires_at else None,
                 ),
             )
 
@@ -1137,12 +1147,12 @@ class Store:
     def alerts(self, include_test: bool, limit: int = 50) -> list[dict[str, object]]:
         rows = self._db.execute(
             "select id, source, kind, status, verification, official_at, received_at,"
-            " stored_text, link, thread_id from alerts where (test_only = 0 or ? = 1)"
-            " order by received_at desc limit ?",
+            " stored_text, link, thread_id, event, sender_name, expires_at from alerts"
+            " where (test_only = 0 or ? = 1) order by received_at desc limit ?",
             (int(include_test), limit),
         )
         keys = ["id", "source", "kind", "status", "verification", "official_at"]
-        keys += ["received_at", "text", "link", "thread_id"]
+        keys += ["received_at", "text", "link", "thread_id", "event", "sender_name", "expires_at"]
         return [dict(zip(keys, row, strict=True)) for row in rows]
 
     @_locked

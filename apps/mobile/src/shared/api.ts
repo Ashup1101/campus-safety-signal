@@ -39,6 +39,9 @@ export interface Alert {
   thread_id: string; // one card per thread: updates and the all-clear join it
   closed?: boolean; // live messages only: this alert closed its thread (the all-clear)
   area: string[]; // segment ids the official text names; empty = no map
+  event?: string | null; // weather warnings: "Tornado Warning"
+  sender_name?: string | null; // weather warnings: "NWS Indianapolis IN"
+  expires_at?: string | null; // weather warnings: the card closes "Expired" after this
 }
 
 // A student's private check-in during a live alert: linked family only, never stored.
