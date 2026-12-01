@@ -4,11 +4,13 @@ import asyncio
 import contextlib
 import functools
 import json
+import logging
 import os
 import re
 import secrets
 from collections.abc import AsyncIterator
 from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
 from typing import Annotated, Any, Literal
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, WebSocket, WebSocketDisconnect
@@ -56,6 +58,7 @@ from demo_server.store import NOTIFICATION_KINDS, Account, Store, Zone
 from demo_server.supabase_auth import Session, SessionError, Verifier
 
 # The web app runs on 3100 (3000 is often taken by other local projects).
+log = logging.getLogger(__name__)
 ORIGINS = ["http://localhost:3100", "http://127.0.0.1:3100"]
 
 
@@ -235,7 +238,15 @@ def create_app(
     app.state.store, app.state.scheduler_channel = store, channel
     app.state.hooks, app.state.campus, app.state.sources = webhooks, campus_config, configured
     app.state.limiter = limits.Limiter(limits.RULES)
-    app.mount("/tiles", StaticFiles(directory=settings.tiles, check_dir=False), name="tiles")
+    if Path(settings.tiles).is_dir():
+        app.mount("/tiles", StaticFiles(directory=settings.tiles), name="tiles")
+    else:
+        # No tiles folder (make demo-assets not run): a plain 404, never a server error (v21).
+        log.warning("map tiles missing at %s: run make demo-assets", Path(settings.tiles).name)
+
+        @app.get("/tiles/{path:path}")
+        def no_tiles(path: str) -> None:
+            raise HTTPException(404, "map tiles are not installed on this server")
 
     supabase = settings.auth_mode == "supabase"
     console_list = console_emails(settings.console_allowlist) if supabase else frozenset()
