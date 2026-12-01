@@ -88,6 +88,7 @@ def test_check_shows_the_campus_look(capsys: pytest.CaptureFixture[str]) -> None
     assert "map: center 43.5, -87.0" in out
     assert "event nights: 3 from events.example.yaml" in out
     assert "help links: 2 (alerts.example.edu, safety.example.edu)" in out
+    assert "phone numbers: none (the app shows 911 only)" in out
 
 
 def test_low_contrast_color_exits_1(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -95,3 +96,11 @@ def test_low_contrast_color_exits_1(tmp_path: Path, capsys: pytest.CaptureFixtur
     bad.write_text(CONFIG + 'theme: {primary: "#f0e0d0"}\n')
     assert cli.main(["sources", "check", "--config", str(bad)]) == 1
     assert "theme.primary" in capsys.readouterr().out
+
+
+def test_check_lists_the_campus_phone_numbers(capsys: pytest.CaptureFixture[str]) -> None:
+    root = Path(__file__).resolve().parents[1]
+    cli.main(["sources", "check", "--config", str(root / "configs" / "campus.yaml")])
+    out = capsys.readouterr().out
+    assert "phone numbers: 3 after 911 (protect.iu.edu)" in out
+    assert "IUPD 812-855-4111" in out
