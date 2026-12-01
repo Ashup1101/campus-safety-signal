@@ -22,6 +22,7 @@ from campus_safety.alerts.rules import Draft
 from campus_safety.geo.place import distance_to_lines
 from campus_safety.lake.storage import open_lake
 from campus_safety.notes import config as notes_config
+from campus_safety.notes.filter import contact_details
 from campus_safety.official import campus, registry
 from campus_safety.official.alerts import OfficialAlertSource
 from campus_safety.official.common import Health
@@ -642,6 +643,10 @@ def create_app(
         text = body.text.strip()
         if not text:
             raise HTTPException(422, "write something first")
+        if why := contact_details(text):
+            raise HTTPException(
+                422, f"Please leave out the {why}: feedback is read without contact details."
+            )
         if not store.add_feedback(me, text, datetime.now(UTC)):
             raise HTTPException(429, "Thanks! That's 5 today; send more tomorrow.")
         return {"status": "thanks"}
