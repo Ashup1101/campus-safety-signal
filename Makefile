@@ -1,6 +1,6 @@
 .PHONY: install lint format typecheck test audit check backup schedule unschedule db-migrate db-check auth-check \
 	infra-check infra-plan infra-apply lambda-package cloud-off cloud-on transform demo-seed demo-drill demo-all-clear demo-replay \
-	demo-assets demo demo-stop demo-record demo-walk demo-walk-home apps-check
+	demo-assets demo demo-rehearsal demo-stop demo-record demo-walk demo-walk-home apps-check
 
 # One KEY=value from .env, read without sourcing it (values are never executed).
 env = $(shell sed -n 's/^$(1)=//p' .env 2>/dev/null | tail -n 1 | tr -d "\"'")
@@ -166,6 +166,11 @@ demo-assets: $(PMTILES)
 # Installs node packages only if missing. `make demo-stop` ends every demo process.
 demo:
 	uv run python scripts/demo.py start
+
+# The IUPD demo end to end in one process with fakes: drill, pop-up seen, I'm safe, Are you OK?,
+# all-clear. Prints pass/fail per beat; exit 1 on any failure (also runs in CI as a test).
+demo-rehearsal:
+	nice -n 10 uv run python scripts/rehearsal.py
 
 demo-stop:
 	uv run python scripts/demo.py stop
