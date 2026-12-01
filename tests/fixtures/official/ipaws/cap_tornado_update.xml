@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<alert xmlns="urn:oasis:names:tc:emergency:cap:1.2">
+  <identifier>urn:oid:2.49.0.1.840.0.made-up-tornado-2</identifier>
+  <sender>w-nws.webmaster@example.test</sender>
+  <sent>2026-04-02T15:20:00-04:00</sent>
+  <status>Actual</status>
+  <msgType>Update</msgType>
+  <scope>Public</scope>
+  <references>w-nws.webmaster@example.test,urn:oid:2.49.0.1.840.0.made-up-tornado-1,2026-04-02T15:05:00-04:00</references>
+  <info>
+    <event>Severe Weather Statement</event>
+    <eventCode><valueName>SAME</valueName><value>SVS</value></eventCode>
+    <expires>2026-04-02T15:45:00-04:00</expires>
+    <senderName>NWS Indianapolis IN</senderName>
+    <description>Made-up update: the tornado warning remains in effect for a made-up area.</description>
+    <area>
+      <areaDesc>Monroe, IN</areaDesc>
+      <geocode><valueName>SAME</valueName><value>018105</value></geocode>
+    </area>
+  </info>
+</alert>

@@ -144,6 +144,14 @@ class Item:
     status: str  # the source's own word (CAP severity or "Cancel", a vendor's status field)
     exercise: bool = False  # the source marks it as an exercise or test: test accounts only
     link: str | None = None
+    # Weather warnings (CAP from IPAWS, v22); None or empty for every other source.
+    expires: datetime | None = None
+    references: tuple[str, ...] = ()  # identifiers of earlier messages this one updates or cancels
+    event: str | None = None  # "Tornado Warning"
+    event_code: str | None = None  # SAME code, "TOR"
+    sender_name: str | None = None  # "NWS Indianapolis IN"
+    headline: str | None = None
+    polygons: tuple[tuple[tuple[float, float], ...], ...] = ()  # (lat, lon) rings
 
 
 def to_alert(

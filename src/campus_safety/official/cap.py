@@ -6,6 +6,10 @@ Actual is an official alert, Exercise reaches test accounts only, and Test / Sys
 skipped. msgType Cancel carries the status word "Cancel" (the CAP all-clear); Alert and Update
 relay. Text is info/description, then a blank line and info/instruction when present, from the
 first info block in the configured language (default: the first one).
+
+Weather fields (v22): expires, the identifiers in references, event, the SAME eventCode,
+senderName, headline and area polygons as (lat, lon) rings. An unreadable expires or polygon is a
+layout error, never a guess.
 """
 
 import re
@@ -51,14 +55,48 @@ def _text(element: Element, path: str, ns: str) -> str:
     return (found.text or "").strip() if found is not None else ""
 
 
-def _sent(value: str) -> datetime:
+def _sent(value: str, field: str = "sent") -> datetime:
     try:
         sent = datetime.fromisoformat(value)
     except ValueError as e:
-        raise LayoutError("unreadable sent time") from e
+        raise LayoutError(f"unreadable {field} time") from e
     if sent.tzinfo is None:
-        raise LayoutError("sent time has no offset")
+        raise LayoutError(f"{field} time has no offset")
     return sent
+
+
+def _references(value: str) -> tuple[str, ...]:
+    """CAP references are space-separated sender,identifier,sent triples; the identifiers."""
+    found = []
+    for triple in value.split():
+        parts = triple.split(",")
+        if len(parts) != 3 or not parts[1]:
+            raise LayoutError("unreadable references")
+        found.append(parts[1])
+    return tuple(found)
+
+
+def _same_code(info: Element, ns: str) -> str | None:
+    for code in info.findall(f"{{{ns}}}eventCode"):
+        if _text(code, "valueName", ns).upper() == "SAME":
+            return _text(code, "value", ns).upper() or None
+    return None
+
+
+def _polygons(info: Element, ns: str) -> tuple[tuple[tuple[float, float], ...], ...]:
+    rings = []
+    for polygon in info.iter(f"{{{ns}}}polygon"):
+        try:
+            ring = tuple(
+                (float(lat), float(lon))
+                for lat, lon in (pair.split(",") for pair in (polygon.text or "").split())
+            )
+        except ValueError as e:
+            raise LayoutError("unreadable polygon") from e
+        if len(ring) < 4 or ring[0] != ring[-1]:
+            raise LayoutError("unreadable polygon")
+        rings.append(ring)
+    return tuple(rings)
 
 
 def _language_matches(info: Element, ns: str, language: str | None) -> bool:
@@ -111,6 +149,7 @@ def parse_element(
     if not text:
         raise LayoutError("no alert text")
     word = CANCEL if msg_type == CANCEL else (_text(info, "severity", ns) or msg_type)
+    expires = _text(info, "expires", ns)
     return Item(
         external_id=identifier,
         text=text,
@@ -118,6 +157,13 @@ def parse_element(
         status=word,
         exercise=status == EXERCISE,
         link=_text(info, "web", ns) or None,
+        expires=_sent(expires, "expires") if expires else None,
+        references=_references(_text(alert, "references", ns)),
+        event=_text(info, "event", ns) or None,
+        event_code=_same_code(info, ns),
+        sender_name=_text(info, "senderName", ns) or None,
+        headline=_text(info, "headline", ns) or None,
+        polygons=_polygons(info, ns),
     )
 
 

@@ -96,3 +96,41 @@ def test_dtd_and_entities_are_refused(xml: str) -> None:
 def test_malformed_cap_is_a_layout_error(xml: str) -> None:
     with pytest.raises(common.LayoutError):
         cap.parse(xml)
+
+
+def test_weather_fields_come_out_of_a_cap_warning() -> None:
+    from datetime import datetime, timedelta, timezone
+
+    fixtures = Path(__file__).parent / "fixtures" / "official" / "ipaws"
+    item = cap.parse((fixtures / "cap_tornado.xml").read_bytes())
+    assert item is not None
+    edt = timezone(timedelta(hours=-4))
+    assert item.expires == datetime(2026, 4, 2, 15, 45, tzinfo=edt)
+    assert (item.event, item.event_code, item.sender_name) == (
+        "Tornado Warning",
+        "TOR",
+        "NWS Indianapolis IN",
+    )
+    assert item.references == ()
+    assert item.headline == "Made-up Tornado Warning until 3:45 PM EDT"
+    assert item.polygons == (((39.10, -86.60), (39.22, -86.40), (39.05, -86.38), (39.10, -86.60)),)
+    update = cap.parse((fixtures / "cap_tornado_update.xml").read_bytes())
+    assert update is not None
+    assert update.references == ("urn:oid:2.49.0.1.840.0.made-up-tornado-1",)
+    assert update.event_code == "SVS" and update.polygons == ()
+
+
+def test_a_cancel_names_the_warning_it_ends_and_bad_weather_fields_are_layout_errors() -> None:
+    fixtures = Path(__file__).parent / "fixtures" / "official" / "ipaws"
+    update = (fixtures / "cap_tornado_update.xml").read_text()
+    cancel = cap.parse(update.replace("<msgType>Update</msgType>", "<msgType>Cancel</msgType>"))
+    assert cancel is not None and cancel.status == "Cancel"
+    assert cancel.references == ("urn:oid:2.49.0.1.840.0.made-up-tornado-1",)
+    warning = (fixtures / "cap_tornado.xml").read_text()
+    for bad in (
+        warning.replace("2026-04-02T15:45:00-04:00", "soon"),
+        warning.replace("39.10,-86.60 39.22", "39.10;-86.60 39.22"),
+        update.replace(",urn:oid:2.49.0.1.840.0.made-up-tornado-1,", " made-up "),
+    ):
+        with pytest.raises(common.LayoutError):
+            cap.parse(bad)
