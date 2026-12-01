@@ -8,8 +8,8 @@ relay. Text is info/description, then a blank line and info/instruction when pre
 first info block in the configured language (default: the first one).
 
 Weather fields (v22): expires, the identifiers in references, event, the SAME eventCode,
-senderName, headline and area polygons as (lat, lon) rings. An unreadable expires or polygon is a
-layout error, never a guess.
+senderName, headline, area polygons as (lat, lon) rings and SAME geocodes. An unreadable expires
+or polygon is a layout error, never a guess.
 """
 
 import re
@@ -81,6 +81,14 @@ def _same_code(info: Element, ns: str) -> str | None:
         if _text(code, "valueName", ns).upper() == "SAME":
             return _text(code, "value", ns).upper() or None
     return None
+
+
+def _geocodes(info: Element, ns: str) -> tuple[str, ...]:
+    return tuple(
+        _text(code, "value", ns)
+        for code in info.iter(f"{{{ns}}}geocode")
+        if _text(code, "valueName", ns).upper() == "SAME" and _text(code, "value", ns)
+    )
 
 
 def _polygons(info: Element, ns: str) -> tuple[tuple[tuple[float, float], ...], ...]:
@@ -164,6 +172,7 @@ def parse_element(
         sender_name=_text(info, "senderName", ns) or None,
         headline=_text(info, "headline", ns) or None,
         polygons=_polygons(info, ns),
+        geocodes=_geocodes(info, ns),
     )
 
 
