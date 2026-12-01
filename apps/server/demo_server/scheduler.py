@@ -86,6 +86,13 @@ class Scheduler:
         method = "forecast model" if "forecast model" in rows[0].reason else "simple rule"
         return f"{busy} of {len(rows)} streets expected busier than usual ({method})"
 
+    def _wanted(self, kind: str) -> list[str]:
+        """Subscribers to briefings or digests, minus anyone who turned the Briefings switch off
+        (Settings -> Notifications covers both summaries)."""
+        off = self.store.muted("briefings")
+        found = subscriptions.recipients(self.store, self._family(), kind)
+        return [account_id for account_id in found if account_id not in off]
+
     def _briefings(self, now: datetime) -> int:
         sent = 0
         for event in self.calendar:
@@ -95,7 +102,7 @@ class Scheduler:
             if not opens <= now < closes:
                 continue
             draft = briefings.briefing(event, self._busy(), self._tonight())
-            for account_id in subscriptions.recipients(self.store, self._family(), "briefings"):
+            for account_id in self._wanted("briefings"):
                 key = f"briefing:{event.event_id}:{account_id}"
                 mine = self._unsubscribable(account_id, "briefings", draft)
                 sent += self.channel.deliver(account_id, mine, "briefing", key)
@@ -127,7 +134,7 @@ class Scheduler:
         if now.weekday() == 0:
             periods.append(("weekly", end - timedelta(days=7)))
         sent = 0
-        for account_id in subscriptions.recipients(self.store, self._family(), "digests"):
+        for account_id in self._wanted("digests"):
             for zone in self.store.zones(account_id):
                 for period, start in periods:
                     key = f"digest:{period}:{end.date()}:{account_id}:{zone.name}"
