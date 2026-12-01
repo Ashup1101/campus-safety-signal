@@ -15,7 +15,7 @@ import logging
 import math
 import secrets
 import uuid
-from collections import Counter, defaultdict
+from collections import Counter, defaultdict, deque
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta
@@ -105,6 +105,9 @@ class Hub:
         self._accounts: dict[str, Account] = {}
         self._sharing: dict[str, str] = {}
         self._location: dict[str, dict[str, Any]] = {}
+        # Answers the phone queued while offline carry a client_id; a resend after a reconnect is
+        # dropped so family hears each tap once (the last 50 ids per account, memory only).
+        self._seen_client_ids: dict[str, deque[str]] = defaultdict(lambda: deque(maxlen=50))
         self.threads = Threads()
         self._live: dict[str, bool] = {}  # open thread id -> test accounts only
         self._check_ins: dict[str, dict[str, dict[str, Any]]] = {}  # thread -> student -> check-in
@@ -199,11 +202,23 @@ class Hub:
             "location": self._location.get(student_id),
         }
 
+    def _repeat(self, account: Account, client_id: object) -> bool:
+        """Whether this queued answer was already handled (no id: never a repeat)."""
+        if not isinstance(client_id, str) or not 0 < len(client_id) <= 64:
+            return False
+        seen = self._seen_client_ids[account.id]
+        if client_id in seen:
+            return True
+        seen.append(client_id)
+        return False
+
     async def message(self, account: Account, data: dict[str, Any]) -> None:
         kind = data.get("type")
         if kind == "ack" and data.get("client") in CLIENTS:
             await self._ack(account, str(data.get("alert_id")), str(data["client"]))
-        elif account.role != "student":
+        elif account.role != "student" or (
+            kind in ("check_in", "ok_answer") and self._repeat(account, data.get("client_id"))
+        ):
             return
         elif kind == "location":
             await self._location_update(account, data)

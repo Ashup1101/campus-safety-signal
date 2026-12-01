@@ -189,10 +189,10 @@ export type ClientMessage =
   | { type: "sharing"; state: Sharing }
   | { type: "ack"; alert_id: string; client: "web" | "ios" }
   | { type: "heads_up"; segment_id: string }
-  | { type: "check_in"; thread_id: string; state: CheckInState; place?: ShelterPlace }
+  | { type: "check_in"; thread_id: string; state: CheckInState; place?: ShelterPlace; client_id?: string }
   | { type: "band_answer"; request_id: string; band: Band; answered_at: string; signature: string }
   | { type: "band_answer"; request_id: string; declined: true }
-  | { type: "ok_answer"; request_id: string; answer: "ok" | "call_me" | "off" }
+  | { type: "ok_answer"; request_id: string; answer: "ok" | "call_me" | "off"; client_id?: string }
   | { type: "arrived_home" }
   | { type: "key_request" };
 
