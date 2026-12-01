@@ -3,11 +3,10 @@ import type { ReactNode } from "react";
 import { ActivityIndicator, Pressable, Text } from "react-native";
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from "react-native-reanimated";
 import { buttonStyle, type ButtonSize, type ButtonVariant } from "../../buttonStyle";
+import { MOTION, motionFor } from "../../motion";
 
-// Press feedback (apple-design): scale to 0.97 the moment a finger lands, spring back on release,
-// critically damped (no bounce). Reduce Motion keeps the button still; the haptic stays.
-const PRESS_SCALE = 0.97;
-const PRESS_SPRING = { damping: 30, stiffness: 600, mass: 1 };
+// Press feedback (apple-design): scale down the moment a finger lands, spring back on release,
+// critically damped (motion.ts). Reduce Motion keeps the button still; the haptic stays.
 
 /** The one button: primary, secondary, quiet or danger; sm, md or lg (all at least 44 pt). */
 export function Button({
@@ -39,11 +38,11 @@ export function Button({
   const pressStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
   const down = () => {
     if (!look.pressable) return;
-    if (!reduce) scale.value = withSpring(PRESS_SCALE, PRESS_SPRING);
+    scale.value = withSpring(motionFor(reduce).pressScale, MOTION.spring.press);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); // none in the Simulator
   };
   const up = () => {
-    scale.value = withSpring(1, PRESS_SPRING);
+    scale.value = withSpring(1, MOTION.spring.press);
   };
   return (
     <Animated.View style={[pressStyle, full ? { alignSelf: "stretch" } : null]}>

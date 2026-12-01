@@ -31,6 +31,7 @@ import {
 } from "../shared/api";
 import tokens from "../shared/tokens.json";
 import { toneColors } from "../alertTone";
+import { motionFor } from "../motion";
 import { Stripe } from "./Scoreboard";
 
 const ICONS: Record<Tone, typeof ShieldAlert> = {
@@ -53,7 +54,7 @@ function LiveDot({ color }: { color: string }) {
     let loop: Animated.CompositeAnimation | null = null;
     let cancelled = false;
     AccessibilityInfo.isReduceMotionEnabled().then((reduce) => {
-      if (reduce || cancelled) return;
+      if (!motionFor(reduce).pulse || cancelled) return; // still under Reduce Motion
       loop = Animated.loop(
         Animated.sequence([
           Animated.timing(opacity, { toValue: 0.35, duration: 1000, useNativeDriver: true }),
