@@ -18,6 +18,10 @@ import { CommunityNotes } from "../components/CommunityNotes";
 import { Survey } from "../components/Survey";
 import { Inbox, type MailboxMessage } from "../components/Inbox";
 import { Scoreboard } from "../components/Scoreboard";
+import { ErrorState } from "../components/states/ErrorState";
+import { EmptyState } from "../components/states/EmptyState";
+import { SkeletonMap, SkeletonRows } from "../components/states/Skeleton";
+import { viewState, type LoadPhase } from "../viewState";
 import { brandColor } from "../campus";
 import { api, useCampus, useSocket, type Session } from "../client";
 import { homeArea, reassurance, signingKey } from "../home";
@@ -141,6 +145,8 @@ export function StudentHome({
   const [notesVersion, setNotesVersion] = useState<Record<string, number>>({});
   const [selected, setSelected] = useState<SegmentFeature | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  const [phase, setPhase] = useState<LoadPhase>("loading");
+  const [attempt, setAttempt] = useState(0);
   const [now, setNow] = useState(() => Date.now());
   const here = useRef<LatLon | null>(null);
 
@@ -167,14 +173,16 @@ export function StudentHome({
 
   useEffect(() => {
     let live = true;
+    setPhase((p) => (p === "done" ? p : "loading"));
     Promise.all([api<Segments>("/api/segments", token), api<Alert[]>("/api/alerts", token)]).then(
       ([map, history]) => {
         if (!live) return;
         setSegments(map);
         setClock(map.clock);
         setAlerts(history);
+        setPhase("done");
       },
-      () => {},
+      () => live && setPhase((p) => (p === "done" ? p : "error")),
     );
     api<MailboxMessage[]>("/api/mailbox", token).then(
       (found) => live && setMail(found),
@@ -188,7 +196,7 @@ export function StudentHome({
     return () => {
       live = false;
     };
-  }, [token]);
+  }, [token, attempt]);
 
   const { send, connected } = useSocket(token, (message, reply) => {
     switch (message.type) {
@@ -352,6 +360,8 @@ export function StudentHome({
   const windowLabel = window === "tonight" ? "Tonight" : window === "late_night" ? "Late nights" : "Event nights";
   const threads = threadsOf(alerts, now);
   const { live, past } = splitThreads(threads);
+  const mapView = viewState({ loading: phase === "loading", error: phase === "error", empty: false });
+  const listView = viewState({ loading: phase === "loading", error: phase === "error", empty: past.length === 0 });
   const popupThread = threads.find((t) => t.id === popupId) ?? null;
   const tonight = tonightOf(segments, window, threads, now);
   const primary = brandColor(campus.theme, dark);
@@ -446,9 +456,17 @@ export function StudentHome({
           Around campus
         </Text>
         <Scoreboard tonight={tonight} windowLabel={windowLabel} dark={dark} />
-        <View className="mt-3 h-80 overflow-hidden rounded-xl">
-          <ActivityMap segments={segments} window={window} dark={dark} onSelect={setSelected} points={points} />
-        </View>
+        {mapView === "loading" ? (
+          <SkeletonMap />
+        ) : mapView === "error" ? (
+          <View className="mt-3">
+            <ErrorState message="Could not load the map and alerts. Check your connection and try again." onRetry={() => setAttempt((n) => n + 1)} />
+          </View>
+        ) : (
+          <View className="mt-3 h-80 overflow-hidden rounded-card">
+            <ActivityMap segments={segments} window={window} dark={dark} onSelect={setSelected} points={points} />
+          </View>
+        )}
         <View className="mt-2 flex-row self-start rounded-full bg-muted p-1 dark:bg-muted-dark">
           <Chip label="Late nights" active={window === "late_night"} onPress={() => setChosen("late_night")} />
           <Chip label="Event nights" active={window === "event_night"} onPress={() => setChosen("event_night")} />
@@ -534,10 +552,14 @@ export function StudentHome({
         <Text accessibilityRole="header" className={ui.section}>
           Earlier alerts
         </Text>
-        {past.length === 0 ? (
-          <Text className="text-sm text-muted-foreground dark:text-muted-foreground-dark">
-            {live.length > 0 ? "No earlier alerts." : `No alerts. Official ${campus.institution} alerts appear here the moment they are sent.`}
-          </Text>
+        {listView === "loading" ? (
+          <SkeletonRows />
+        ) : listView === "error" ? (
+          <ErrorState message="Could not load alerts. Check your connection and try again." onRetry={() => setAttempt((n) => n + 1)} />
+        ) : listView === "empty" ? (
+          <EmptyState
+            message={live.length > 0 ? "No earlier alerts." : `No alerts. Official ${campus.institution} alerts appear here the moment they are sent.`}
+          />
         ) : (
           past.map((thread) => (
             <ThreadCard key={thread.id} thread={thread} dark={dark} features={segments?.features}>

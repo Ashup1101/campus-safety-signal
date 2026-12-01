@@ -7,6 +7,10 @@ import { AlertPopup, shownAlerts } from "../components/AlertPopup";
 import { popupFor } from "../popup";
 import { prefsFrom } from "../notificationChoices";
 import { EmergencyContacts } from "../components/EmergencyContacts";
+import { ErrorState } from "../components/states/ErrorState";
+import { EmptyState } from "../components/states/EmptyState";
+import { SkeletonMap, SkeletonRows } from "../components/states/Skeleton";
+import { viewState, type LoadPhase } from "../viewState";
 import { WhatToDoButton, WhatToDoSheet } from "../components/WhatToDo";
 import { AlertBanner, ThreadCard } from "../components/AlertCard";
 import { AreaCheck } from "../components/AreaCheck";
@@ -67,6 +71,8 @@ export function ParentHome({
   const [checkIns, setCheckIns] = useState<CheckIn[]>([]);
   const [banner, setBanner] = useState<Alert | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [phase, setPhase] = useState<LoadPhase>("loading");
+  const [attempt, setAttempt] = useState(0);
   const [segments, setSegments] = useState<Segments | null>(null);
   const [points, setPoints] = useState<IncidentPoints | null>(null);
   const [mail, setMail] = useState<MailboxMessage[]>([]);
@@ -100,14 +106,23 @@ export function ParentHome({
   useEffect(() => {
     let live = true;
     const quiet = () => {};
-    api<Alert[]>("/api/alerts", token).then((a) => live && setAlerts(a), quiet);
-    api<Segments>("/api/segments", token).then((m) => live && (setSegments(m), setClock(m.clock)), quiet);
+    setPhase((p) => (p === "done" ? p : "loading"));
+    Promise.all([api<Alert[]>("/api/alerts", token), api<Segments>("/api/segments", token)]).then(
+      ([a, m]) => {
+        if (!live) return;
+        setAlerts(a);
+        setSegments(m);
+        setClock(m.clock);
+        setPhase("done");
+      },
+      () => live && setPhase((p) => (p === "done" ? p : "error")),
+    );
     api<IncidentPoints>("/api/incidents?days=90", token).then((p) => live && setPoints(p), quiet);
     api<MailboxMessage[]>("/api/mailbox", token).then((m) => live && setMail(m), quiet);
     return () => {
       live = false;
     };
-  }, [token]);
+  }, [token, attempt]);
 
   const nameOf = (id: string) => students.find((s) => s.id === id)?.name ?? "Your student";
   const { send, connected } = useSocket(token, (message) => {
@@ -174,6 +189,8 @@ export function ParentHome({
     picked ?? (clock?.windows.includes("event_night") ? "event_night" : (clock?.windows[0] ?? "late_night"));
   const threads = threadsOf(alerts, now);
   const { live, past } = splitThreads(threads);
+  const mapView = viewState({ loading: phase === "loading", error: phase === "error", empty: false });
+  const listView = viewState({ loading: phase === "loading", error: phase === "error", empty: past.length === 0 });
   const popupThread = threads.find((t) => t.id === popupId) ?? null;
 
   return (
@@ -282,9 +299,17 @@ export function ParentHome({
         <Text accessibilityRole="header" className={ui.section}>
           Around campus
         </Text>
-        <View className="mt-3 h-80 overflow-hidden rounded-xl">
-          <ActivityMap segments={segments} window={window} dark={dark} onSelect={() => {}} points={points} students={students} />
-        </View>
+        {mapView === "loading" ? (
+          <SkeletonMap />
+        ) : mapView === "error" ? (
+          <View className="mt-3">
+            <ErrorState message="Could not load the map and alerts. Check your connection and try again." onRetry={() => setAttempt((n) => n + 1)} />
+          </View>
+        ) : (
+          <View className="mt-3 h-80 overflow-hidden rounded-card">
+            <ActivityMap segments={segments} window={window} dark={dark} onSelect={() => {}} points={points} students={students} />
+          </View>
+        )}
         <View className="mt-2 flex-row self-start rounded-full bg-muted p-1 dark:bg-muted-dark">
           {(["late_night", "event_night", ...(withTonight ? (["tonight"] as const) : [])] as const).map((w) => (
             <Pressable
@@ -309,10 +334,14 @@ export function ParentHome({
         <Text accessibilityRole="header" className={ui.section}>
           Earlier alerts
         </Text>
-        {past.length === 0 ? (
-          <Text className="text-sm text-muted-foreground dark:text-muted-foreground-dark">
-            {live.length > 0 ? "No earlier alerts." : `No alerts. Official ${campus.institution} alerts appear here the moment they are sent.`}
-          </Text>
+        {listView === "loading" ? (
+          <SkeletonRows />
+        ) : listView === "error" ? (
+          <ErrorState message="Could not load alerts. Check your connection and try again." onRetry={() => setAttempt((n) => n + 1)} />
+        ) : listView === "empty" ? (
+          <EmptyState
+            message={live.length > 0 ? "No earlier alerts." : `No alerts. Official ${campus.institution} alerts appear here the moment they are sent.`}
+          />
         ) : (
           past.map((thread) => (
             <ThreadCard key={thread.id} thread={thread} dark={dark} features={segments?.features}>
