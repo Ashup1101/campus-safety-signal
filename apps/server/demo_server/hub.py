@@ -622,6 +622,9 @@ class Hub:
             "official_at": alert.official_at.isoformat() if alert.official_at else None,
             "received_at": received.isoformat(),
             "link": alert.link,
+            "event": alert.event,
+            "sender_name": alert.sender_name,
+            "expires_at": alert.expires_at.isoformat() if alert.expires_at else None,
         }
         targets = [
             peer
