@@ -1,7 +1,7 @@
 import { X } from "lucide-react-native";
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { AccessibilityInfo, Modal, Pressable, ScrollView, Text, View, findNodeHandle } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import type { AlertThread, SegmentFeature } from "../shared/api";
 import tokens from "../shared/tokens.json";
 import { ThreadCard } from "./AlertCard";
@@ -47,50 +47,54 @@ export function AlertPopup({
   const muted = dark ? "#c9bba9" : "#5c4f4a";
   return (
     <Modal visible={open} animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
-      <SafeAreaView className="flex-1 bg-background dark:bg-background-dark" edges={["top", "bottom"]}>
-        <View className="flex-row items-center px-4 pb-2 pt-1">
-          <Text ref={heading} accessibilityRole="header" className={`flex-1 ${ui.title}`}>
-            {thread ? tokens.alert[thread.tone].label : ""}
-          </Text>
-          <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} hitSlop={8} className="min-h-11 min-w-11 items-center justify-center">
-            <X size={22} color={muted} />
-          </Pressable>
-        </View>
-        <ScrollView contentContainerClassName="px-4 pb-10">
-          {guide ? (
-            <WhatToDo dark={dark} onBack={() => setGuide(false)} />
-          ) : (
-            thread && (
-              <>
-                <ThreadCard thread={thread} dark={dark} features={features}>
-                  {children}
-                </ThreadCard>
-                {notes && (
-                  <>
-                    <Text accessibilityRole="header" className={ui.section}>
-                      Notes from students nearby
-                    </Text>
-                    <View className="rounded-2xl bg-card p-4 dark:bg-card-dark">{notes}</View>
-                  </>
-                )}
-                <Text accessibilityRole="header" className={ui.section}>
-                  Get help
-                </Text>
-                <EmergencyContacts dark={dark} />
-                <WhatToDoButton dark={dark} onPress={() => setGuide(true)} />
-              </>
-            )
-          )}
-          <Pressable
-            accessibilityRole="button"
-            onPress={onClose}
-            style={pressed}
-            className="mt-6 min-h-12 items-center justify-center rounded-full bg-muted dark:bg-muted-dark"
-          >
-            <Text className="text-base font-medium text-foreground dark:text-foreground-dark">Close</Text>
-          </Pressable>
-        </ScrollView>
-      </SafeAreaView>
+      {/* A full-screen Modal is its own native window: the app's provider reports zero insets here,
+          so the header slid under the status bar and the camera. Measure this window instead. */}
+      <SafeAreaProvider>
+        <SafeAreaView className="flex-1 bg-background dark:bg-background-dark" edges={["top", "bottom"]}>
+          <View className="flex-row items-center px-4 pb-2 pt-1">
+            <Text ref={heading} accessibilityRole="header" className={`flex-1 ${ui.title}`}>
+              {thread ? tokens.alert[thread.tone].label : ""}
+            </Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} hitSlop={8} className="min-h-11 min-w-11 items-center justify-center">
+              <X size={22} color={muted} />
+            </Pressable>
+          </View>
+          <ScrollView contentContainerClassName="px-4 pb-10">
+            {guide ? (
+              <WhatToDo dark={dark} onBack={() => setGuide(false)} />
+            ) : (
+              thread && (
+                <>
+                  <ThreadCard thread={thread} dark={dark} features={features}>
+                    {children}
+                  </ThreadCard>
+                  {notes && (
+                    <>
+                      <Text accessibilityRole="header" className={ui.section}>
+                        Notes from students nearby
+                      </Text>
+                      <View className="rounded-2xl bg-card p-4 dark:bg-card-dark">{notes}</View>
+                    </>
+                  )}
+                  <Text accessibilityRole="header" className={ui.section}>
+                    Get help
+                  </Text>
+                  <EmergencyContacts dark={dark} />
+                  <WhatToDoButton dark={dark} onPress={() => setGuide(true)} />
+                </>
+              )
+            )}
+            <Pressable
+              accessibilityRole="button"
+              onPress={onClose}
+              style={pressed}
+              className="mt-6 min-h-12 items-center justify-center rounded-full bg-muted dark:bg-muted-dark"
+            >
+              <Text className="text-base font-medium text-foreground dark:text-foreground-dark">Close</Text>
+            </Pressable>
+          </ScrollView>
+        </SafeAreaView>
+      </SafeAreaProvider>
     </Modal>
   );
 }
