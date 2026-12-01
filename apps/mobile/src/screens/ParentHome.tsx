@@ -1,4 +1,4 @@
-import { HeartHandshake, LogOut, MapPin, Settings as SettingsIcon } from "lucide-react-native";
+import { HeartHandshake, LogOut, MapPin, Settings as SettingsIcon, Shield } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, Text, View, useColorScheme } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -31,6 +31,9 @@ import {
 import { ui } from "../components/ui";
 import tokens from "../shared/tokens.json";
 import { Card } from "../components/ui/Card";
+import { Button } from "../components/ui/Button";
+import { brandColor } from "../campus";
+import { splitThreads } from "../homeOrder";
 
 const CHIPS: Record<TimeWindow, string> = { late_night: "Late nights", event_night: "Event nights", tonight: "Tonight" };
 
@@ -57,6 +60,7 @@ export function ParentHome({
   const dark = useColorScheme() === "dark";
   const tone = dark ? "dark" : "light";
   const muted = dark ? "#c9bba9" : "#5c4f4a";
+  const primary = brandColor(campus.theme, dark);
   const token = session.token;
   const [students, setStudents] = useState<Student[]>([]);
   const [alerts, setAlerts] = useState<Alert[]>([]);
@@ -169,15 +173,17 @@ export function ParentHome({
   const window: TimeWindow =
     picked ?? (clock?.windows.includes("event_night") ? "event_night" : (clock?.windows[0] ?? "late_night"));
   const threads = threadsOf(alerts, now);
+  const { live, past } = splitThreads(threads);
   const popupThread = threads.find((t) => t.id === popupId) ?? null;
 
   return (
     <SafeAreaView className="flex-1 bg-background dark:bg-background-dark" edges={["top"]}>
-      <View className="flex-row items-center justify-between px-4 py-3">
-        <View>
+      <View className="flex-row items-center px-4 pb-2 pt-1">
+        <Shield size={22} color={primary} />
+        <View className="ml-2 flex-1">
           <Text className={ui.title}>{session.account.name}</Text>
           <Text className="text-xs text-muted-foreground dark:text-muted-foreground-dark">
-            Parent · {connected ? "connected" : "connecting…"} · Not an official {campus.institution} service
+            {connected ? "Connected · parent" : "Connecting…"}
           </Text>
         </View>
         <View className="flex-row">
@@ -215,11 +221,40 @@ export function ParentHome({
             <Text style={{ color: dark ? tokens.warm.dark : tokens.warm.light }}>{notice}</Text>
           </Pressable>
         )}
-        <Survey token={token} />
+        {live.length > 0 && (
+          <>
+            <Text accessibilityRole="header" className={ui.section}>
+              Live now
+            </Text>
+            {live.map((thread) => (
+              <ThreadCard key={thread.id} thread={thread} dark={dark} features={segments?.features}>
+                {checkIns
+                  .filter((c) => c.thread_id === thread.id)
+                  .map((c) => (
+                    <Text key={c.student_id} className="mt-2 font-medium text-foreground dark:text-foreground-dark">
+                      {c.student_name}: {checkInText(c)}
+                    </Text>
+                  ))}
+                <CommunityNotes
+                  token={token}
+                  threadId={thread.id}
+                  version={(notesVersion[thread.id] ?? 0) + (notesVersion["*"] ?? 0)}
+                  muted={dark ? "#c9bba9" : "#5c4f4a"}
+                />
+              </ThreadCard>
+              ))}
+          </>
+        )}
+        <Text accessibilityRole="header" className={ui.section}>
+          Your family
+        </Text>
         {students.length === 0 ? (
-          <Text className="text-sm text-muted-foreground dark:text-muted-foreground-dark">
-            No student linked yet. Invite your student from Settings; they decide whether to accept.
-          </Text>
+          <Card variant="calm" className="mt-3" title="No student linked yet">
+            <Text className="mb-3 text-sm text-muted-foreground dark:text-muted-foreground-dark">
+              Invite your student from Settings. They decide whether to accept.
+            </Text>
+            <Button title="Invite your student" variant="secondary" onPress={onSettings} />
+          </Card>
         ) : (
           students.map((s) => (
             <Card key={s.id} dark={dark} className="mt-3">
@@ -244,7 +279,10 @@ export function ParentHome({
             </Card>
           ))
         )}
-        <View className="h-80 overflow-hidden rounded-xl">
+        <Text accessibilityRole="header" className={ui.section}>
+          Around campus
+        </Text>
+        <View className="mt-3 h-80 overflow-hidden rounded-xl">
           <ActivityMap segments={segments} window={window} dark={dark} onSelect={() => {}} points={points} students={students} />
         </View>
         <View className="mt-2 flex-row self-start rounded-full bg-muted p-1 dark:bg-muted-dark">
@@ -260,21 +298,23 @@ export function ParentHome({
             </Pressable>
           ))}
         </View>
+        <AreaCheck token={token} window={window} />
         <Text accessibilityRole="header" className={ui.section}>
           Get help
         </Text>
         <EmergencyContacts dark={dark} />
         <WhatToDoButton dark={dark} onPress={() => setGuide(true)} />
         <WhatToDoSheet visible={guide} dark={dark} onClose={() => setGuide(false)} />
+        <Inbox messages={mail} muted={muted} />
         <Text accessibilityRole="header" className={ui.section}>
-          Alerts
+          Earlier alerts
         </Text>
-        {threads.length === 0 ? (
+        {past.length === 0 ? (
           <Text className="text-sm text-muted-foreground dark:text-muted-foreground-dark">
-            No alerts. Official {campus.institution} alerts appear here the moment they are sent.
+            {live.length > 0 ? "No earlier alerts." : `No alerts. Official ${campus.institution} alerts appear here the moment they are sent.`}
           </Text>
         ) : (
-          threads.map((thread) => (
+          past.map((thread) => (
             <ThreadCard key={thread.id} thread={thread} dark={dark} features={segments?.features}>
               {checkIns
                 .filter((c) => c.thread_id === thread.id)
@@ -292,8 +332,7 @@ export function ParentHome({
             </ThreadCard>
           ))
         )}
-        <AreaCheck token={token} window={window} />
-        <Inbox messages={mail} muted={muted} />
+        <Survey token={token} />
       </ScrollView>
     </SafeAreaView>
   );
