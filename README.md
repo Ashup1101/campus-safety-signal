@@ -109,3 +109,21 @@ word for word; a thread closes only on the source's own all-clear word (`all_cle
   (a test checks).
 - **Feedback** (Settings): 1 to 1,000 characters, 5 a day per account, no location; the console
   Pilot tab lists it with the sender's role and time, never who sent it.
+
+## Before real users
+
+The local demo runs on test accounts. Before any real student or parent signs in, the owner does:
+
+1. **Legal review.** Have a lawyer review the privacy policy and terms drafts (`/privacy`, `/terms`,
+   marked "needs legal review"); record the outcome before removing the draft banner.
+2. **IU's emergency numbers.** Confirm the numbers in `configs/campus.yaml` (`contacts`) are the
+   ones IU wants students to call, and that each `source` page still lists them.
+3. **"What to do" steps.** Have someone read each topic against its source page.
+4. **Database.** Create the Supabase project, put `DEMO_DATABASE_URL` in `.env` (session pooler URI,
+   a password of letters and numbers), then `make db-migrate` and `make db-check`.
+5. **Sign-in.** Set Supabase Auth's site and redirect URLs, put `SUPABASE_URL` and the keys in
+   `.env`, then `make auth-check`; switch `AUTH_MODE=supabase` only after it passes.
+6. **Hosting.** A host for the alert server and website (planned in sprint v23, invite-only until
+   step 1 is done).
+7. **iPhone builds and real push.** The Apple Developer Program for TestFlight and push.
+8. **Rehearse.** `make demo-rehearsal` must pass before every demo.
