@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { Pressable, Text, TextInput, View } from "react-native";
+import { Text, TextInput, View } from "react-native";
 import { apiSend } from "../client";
-import { pressed } from "./ui";
+import { Button } from "./ui/Button";
 
 const MAX = 1000;
 
@@ -29,7 +29,7 @@ export function Feedback({ token }: { token: string }) {
   };
   return (
     <View>
-      <Text className="mb-2 text-sm text-muted-foreground dark:text-muted-foreground-dark">
+      <Text className="mb-2 text-caption text-muted-foreground dark:text-muted-foreground-dark">
         Tell us what works and what doesn&apos;t. Only your words and whether you are a student or parent are
         kept. For an emergency, call 911.
       </Text>
@@ -43,20 +43,13 @@ export function Feedback({ token }: { token: string }) {
         className="min-h-24 rounded-xl border border-border px-4 py-3 text-foreground dark:border-border-dark dark:text-foreground-dark"
         style={{ textAlignVertical: "top" }}
       />
-      <Text className="mt-1 self-end text-xs text-muted-foreground dark:text-muted-foreground-dark">
+      <Text className="mt-1 self-end text-caption text-muted-foreground dark:text-muted-foreground-dark">
         {text.length}/{MAX}
       </Text>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ disabled: busy }}
-        disabled={busy}
-        onPress={send}
-        style={pressed}
-        className="mt-2 min-h-11 items-center justify-center rounded-full bg-muted dark:bg-muted-dark"
-      >
-        <Text className="font-medium text-foreground dark:text-foreground-dark">Send feedback</Text>
-      </Pressable>
-      {note && <Text className="mt-2 text-sm text-muted-foreground dark:text-muted-foreground-dark">{note}</Text>}
+      <View className="mt-2">
+        <Button title="Send feedback" variant="secondary" full loading={busy} onPress={send} />
+      </View>
+      {note && <Text className="mt-2 text-caption text-muted-foreground dark:text-muted-foreground-dark">{note}</Text>}
     </View>
   );
 }

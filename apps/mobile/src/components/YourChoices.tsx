@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Switch, Text, View } from "react-native";
+import { ListRow } from "./ui/ListRow";
 import { CONSENT_TEXT, consentsApi, type Consent, type ConsentKind } from "../consents";
 
 const BY_ROLE: Record<"student" | "parent", ConsentKind[]> = {
@@ -26,23 +27,20 @@ export function YourChoices({ token, role }: { token: string; role: "student" | 
     );
   };
   return (
-    <View className="gap-3">
-      {BY_ROLE[role].map((kind) => {
+    <View>
+      {BY_ROLE[role].map((kind, i) => {
         const state = found.find((c) => c.kind === kind)?.state ?? "not_asked";
         return (
-          <View key={kind} className="flex-row items-center gap-3">
-            <Text className="flex-1 text-foreground dark:text-foreground-dark">
-              {CONSENT_TEXT[kind].title.replace("?", "")}
-            </Text>
+          <ListRow key={kind} label={CONSENT_TEXT[kind].title.replace("?", "")} first={i === 0}>
             <Switch
               accessibilityLabel={CONSENT_TEXT[kind].title}
               value={state === "granted"}
               onValueChange={(value) => change(kind, value)}
             />
-          </View>
+          </ListRow>
         );
       })}
-      {note && <Text className="text-xs text-muted-foreground dark:text-muted-foreground-dark">{note}</Text>}
+      {note && <Text className="mt-2 text-caption text-muted-foreground dark:text-muted-foreground-dark">{note}</Text>}
     </View>
   );
 }

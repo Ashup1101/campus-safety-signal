@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Alert, Switch, Text, View } from "react-native";
 import { api, apiSend, useCampus } from "../client";
+import { ListRow } from "./ui/ListRow";
 import {
   ALL_ON,
   EMERGENCY_OFF,
@@ -47,16 +48,7 @@ export function NotificationChoices({ token }: { token: string }) {
   return (
     <View>
       {choices(campus.institution).map((choice, i) => (
-        <View
-          key={choice.kind}
-          className={`min-h-14 flex-row items-center gap-3 py-2 ${i > 0 ? "border-t border-border dark:border-border-dark" : ""}`}
-        >
-          <View className="flex-1">
-            <Text className="text-base text-foreground dark:text-foreground-dark">{choice.title}</Text>
-            <Text className="mt-0.5 text-xs leading-4 text-muted-foreground dark:text-muted-foreground-dark">
-              {choice.detail}
-            </Text>
-          </View>
+        <ListRow key={choice.kind} label={choice.title} detail={choice.detail} first={i === 0}>
           <Switch
             accessibilityRole="switch"
             accessibilityLabel={choice.title}
@@ -64,9 +56,9 @@ export function NotificationChoices({ token }: { token: string }) {
             value={prefs[choice.kind]}
             onValueChange={(value) => change(choice.kind, value)}
           />
-        </View>
+        </ListRow>
       ))}
-      {note && <Text className="mt-2 text-xs text-muted-foreground dark:text-muted-foreground-dark">{note}</Text>}
+      {note && <Text className="mt-2 text-caption text-muted-foreground dark:text-muted-foreground-dark">{note}</Text>}
     </View>
   );
 }
