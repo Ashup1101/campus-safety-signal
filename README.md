@@ -69,6 +69,8 @@ is a fictional campus with one source of each kind; it runs end to end in the te
    `X-CSS-Timestamp`), `email` (IMAP mailbox subscribed directly to the alert list; sender
    allowlist plus DKIM pass) and `vendor_api` (a JSON alert list read through dotted-path
    field mappings). `test_only: true` keeps a source on test accounts while you try it.
+   `category: weather` marks a weather source, so people can mute weather pushes on their own;
+   every other source is `emergency`.
 3. Secrets are never written in the file: each `*_env` param names an environment variable.
 4. Give it its own look and place (all optional; IU's values are the defaults):
    - `institution` and `console_title`: the words in "Not an official … service", push titles and
@@ -80,6 +82,8 @@ is a fictional campus with one source of each kind; it runs end to end in the te
    - `event_nights`: the campus's event-night calendar (same format as `configs/events.yaml`);
      late nights and event nights follow the campus `timezone`.
    - `resources`: up to 8 help links shown in the app (https only).
+   - `contacts`: up to 6 phone numbers for "Get help", each with `label`, `tel` and `source` (the
+     public https page the number comes from). The app always lists 911 first.
    University logos are never used. The apps read all of this from `GET /api/campus`.
 5. Check it: `uv run alerts sources check --config <file>` (lists sources, names missing
    secrets, never prints their values, shows the colors with their contrast and the map area);
@@ -90,3 +94,18 @@ is a fictional campus with one source of each kind; it runs end to end in the te
 
 Every outbound fetch checks robots.txt first and identifies itself honestly. Alerts are relayed
 word for word; a thread closes only on the source's own all-clear word (`all_clear_words`).
+
+## Alerts in the app
+
+- **Pop-up.** A live official alert (drills too, on test accounts) opens full screen: the text
+  word for word, "I'm safe", the call buttons, "What to do", and community notes under it (safety
+  tags only until the all-clear). It shows once per alert per app run; an update opens it again.
+- **Notification choices** (Settings → Notifications): push on or off per kind: emergency,
+  weather, drills and tests, briefings. Notes are never pushed. Muting stops pushes only; the
+  alert still shows in the app. Turning emergency alerts off asks first. Saved per account
+  (`GET/PUT /api/notification-prefs`).
+- **What to do**: fixed steps in plain words, each topic linked to the IU page it follows
+  (checked 2026-11-30). Nothing is generated at runtime; the web and app copies are identical
+  (a test checks).
+- **Feedback** (Settings): 1 to 1,000 characters, 5 a day per account, no location; the console
+  Pilot tab lists it with the sender's role and time, never who sent it.
