@@ -101,3 +101,13 @@ def test_next_briefing_and_digest_times(store: Store, tmp_path: Path) -> None:
     }
     after = scheduler(store, tmp_path / "none.duckdb", datetime(2026, 11, 2, 6, 0)).upcoming()
     assert after == {"next_briefing": None, "next_digest": "2026-11-02T07:00:00"}
+
+
+def test_briefings_switch_off_stops_briefings_and_digests(store: Store, tmp_path: Path) -> None:
+    store.set_notification_prefs("parent_mom", {"briefings": False})
+    none = tmp_path / "none.duckdb"
+    assert scheduler(store, none, datetime(2026, 10, 29, 15, 5)).tick() == 3  # not Mom
+    assert store.mailbox("parent_mom") == []
+    db = warehouse(tmp_path / "w.duckdb", ("VANDALISM", "low", datetime(2026, 11, 23, 22, 0)))
+    assert scheduler(store, db, datetime(2026, 11, 24, 7, 5)).tick() == 0  # Mom's zone only
+    assert store.mailbox("parent_mom") == []
