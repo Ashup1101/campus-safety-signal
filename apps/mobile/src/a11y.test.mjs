@@ -14,6 +14,8 @@ const FILES = [
   "components/EmergencyContacts.tsx",
   "components/WhatToDo.tsx",
   "components/Feedback.tsx",
+  // v20: the shared Button.
+  "components/ui/Button.tsx",
 ];
 
 function pressables(source) {
