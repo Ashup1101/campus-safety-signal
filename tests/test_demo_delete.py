@@ -27,6 +27,11 @@ def test_delete_removes_every_row_the_account_owns(tmp_path: Path) -> None:
         == 201
     )
     assert client.post("/api/feedback", headers=pat, json={"text": "ok"}).status_code == 201
+    # v19 data (v21 check): a notification choice too, so every table holds a row for Pat.
+    assert (
+        client.put("/api/notification-prefs", headers=pat, json={"weather": False}).status_code
+        == 200
+    )
     pat_id = store.account_by_email("pat@example.test").id
     assert store.subscription(pat_id, "digests") == "pending_confirm"
     assert client.delete("/api/me", headers=pat).status_code == 204
