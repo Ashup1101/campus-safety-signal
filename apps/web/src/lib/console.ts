@@ -288,6 +288,12 @@ const SOURCE_ERRORS: Record<string, string> = {
   schema: "a request was not in the expected form",
 };
 
+/** Loading is never empty: a list that has not answered yet is "loading", never "empty". */
+export function listState(loaded: boolean, count: number): "loading" | "empty" | "ready" {
+  if (!loaded) return "loading";
+  return count === 0 ? "empty" : "ready";
+}
+
 /** Plain words for an alert source row: its kind, and why it is off or failing (never colour alone). */
 export function alertSourceWords(row: AlertSourceRow): { kind: string; why: string | null } {
   const kind = SOURCE_KINDS[row.kind] ?? row.kind;

@@ -1,7 +1,7 @@
 // Console page helpers (web only). Node runs the TypeScript file directly. Made-up numbers.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cadenceWords, errorWords, mapNight, monthlyTotals, outcomeWords, trendZones, zoneLevels } from "./console.ts";
+import { cadenceWords, errorWords, listState, mapNight, monthlyTotals, outcomeWords, trendZones, zoneLevels } from "./console.ts";
 
 const forecast = (tonight) => ({
   tonight: { night: tonight, zones: [] },
@@ -97,4 +97,10 @@ test("campus police name for headings", async () => {
   assert.equal(policeName(IU), "IUPD");
   assert.equal(policeName({ ...IU, console_title: "Example State demo console", institution: "Example State" }), "Example State");
   assert.equal(policeName({ ...IU, console_title: "console", institution: "ESU" }), "ESU");
+});
+
+test("a list that has not answered yet is loading, never empty", () => {
+  assert.equal(listState(false, 0), "loading");
+  assert.equal(listState(true, 0), "empty");
+  assert.equal(listState(true, 3), "ready");
 });

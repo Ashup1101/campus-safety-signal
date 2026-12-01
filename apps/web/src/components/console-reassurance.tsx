@@ -18,7 +18,7 @@ export function ConsoleReassurance({ token }: { token: string }) {
   }, [token]);
   if (!counts) return null;
   return (
-    <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
+    <dl className="grid gap-x-6 gap-y-2 text-body sm:grid-cols-3">
       <div>
         <dt className="text-muted-foreground">Parent check-ins</dt>
         <dd>{outcomeWords(counts.check_ins)}</dd>

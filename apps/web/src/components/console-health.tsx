@@ -1,7 +1,19 @@
 "use client";
 
-import { CircleAlert, CircleCheck, CircleDashed, Clock, Database } from "lucide-react";
-import { cadenceWords, errorWords, type DatabaseInfo, type PushCounts, type SourceHealth } from "@/lib/console";
+import {
+  CircleAlert,
+  CircleCheck,
+  CircleDashed,
+  Clock,
+  Database,
+} from "lucide-react";
+import {
+  cadenceWords,
+  errorWords,
+  type DatabaseInfo,
+  type PushCounts,
+  type SourceHealth,
+} from "@/lib/console";
 
 const STATES = {
   fresh: { word: "Fresh", Icon: CircleCheck },
@@ -26,7 +38,12 @@ function pushWords(p: PushCounts): string {
 }
 
 function when(at: string | null): string {
-  return at ? new Date(at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" }) : "never";
+  return at
+    ? new Date(at).toLocaleString("en-US", {
+        dateStyle: "medium",
+        timeStyle: "short",
+      })
+    : "never";
 }
 
 /** Which database holds family data, then each source's state in words with its expected
@@ -40,11 +57,14 @@ export function ConsoleHealth({
   database?: DatabaseInfo | null;
   pushes?: PushCounts | null;
 }) {
-  if (!sources) return <p className="text-sm text-muted-foreground">Loading source health…</p>;
+  if (!sources)
+    return (
+      <p className="text-body text-muted-foreground">Loading source health…</p>
+    );
   return (
     <div className="space-y-3">
       {database && (
-        <dl className="grid gap-1 text-sm sm:grid-cols-[auto_1fr] sm:gap-x-3">
+        <dl className="grid gap-1 text-body sm:grid-cols-[auto_1fr] sm:gap-x-3">
           <dt className="inline-flex items-center gap-1.5 font-medium">
             <Database className="size-4" aria-hidden />
             Database:
@@ -66,12 +86,15 @@ export function ConsoleHealth({
           {database.auth_deletions_waiting > 0 && (
             <>
               <dt className="font-medium">Waiting:</dt>
-              <dd>{database.auth_deletions_waiting} sign-in identities still to delete (retried)</dd>
+              <dd>
+                {database.auth_deletions_waiting} sign-in identities still to
+                delete (retried)
+              </dd>
             </>
           )}
         </dl>
       )}
-      <ul className="divide-y rounded-lg border">
+      <ul className="divide-y rounded-field border">
         {sources.map((s) => {
           const { word, Icon } = STATES[s.state];
           const why =
@@ -79,7 +102,10 @@ export function ConsoleHealth({
               ? `No new copy within the expected time (${cadenceWords(s.expected_hours)}).`
               : errorWords(s.error_kind);
           return (
-            <li key={s.source} className="flex flex-wrap items-start gap-x-4 gap-y-1 p-3 text-sm">
+            <li
+              key={s.source}
+              className="flex flex-wrap items-start gap-x-4 gap-y-1 p-3 text-body"
+            >
               <span className="inline-flex min-w-28 items-center gap-1.5 font-medium">
                 <Icon className="size-4" aria-hidden />
                 {word}
@@ -87,8 +113,8 @@ export function ConsoleHealth({
               <span className="flex-1">
                 <span className="font-medium">{s.label}</span>
                 <span className="block text-muted-foreground">
-                  Expected {cadenceWords(s.expected_hours)}. Newest copy: {when(s.last_stored_at)} ({s.copies}{" "}
-                  stored).
+                  Expected {cadenceWords(s.expected_hours)}. Newest copy:{" "}
+                  {when(s.last_stored_at)} ({s.copies} stored).
                 </span>
                 {why && <span className="block">{why}</span>}
               </span>

@@ -8,8 +8,14 @@ interface Pilot {
   days: number;
   alerts: AlertMetrics;
   reach: { family_accounts: number; reached: number };
-  opt_in: Record<string, { granted: number; declined: number; withdrawn: number }>;
-  surveys: Record<string, { answers: number; skipped: number; means: number[] }>;
+  opt_in: Record<
+    string,
+    { granted: number; declined: number; withdrawn: number }
+  >;
+  surveys: Record<
+    string,
+    { answers: number; skipped: number; means: number[] }
+  >;
 }
 
 const KIND_WORDS: Record<string, string> = {
@@ -27,7 +33,10 @@ interface Feedback {
   created_at: string;
 }
 
-const SURVEY_WORDS: Record<string, string> = { signup: "After sign-up", after_alert: "A day after an alert" };
+const SURVEY_WORDS: Record<string, string> = {
+  signup: "After sign-up",
+  after_alert: "A day after an alert",
+};
 
 function seconds(value: number | null): string {
   return value === null ? "no deliveries" : `${value.toFixed(1)} s`;
@@ -51,16 +60,21 @@ export function ConsolePilot({ token }: { token: string }) {
       live = false;
     };
   }, [token]);
-  if (!found) return <p className="text-sm text-muted-foreground">Loading pilot numbers…</p>;
+  if (!found)
+    return (
+      <p className="text-body text-muted-foreground">Loading pilot numbers…</p>
+    );
   const surveys = Object.entries(found.surveys);
   return (
-    <div className="space-y-5 text-sm">
+    <div className="space-y-5 text-body">
       <section>
         <h3 className="font-medium">Alerts (last {found.days} days)</h3>
         <p>
-          {found.alerts.alerts} alerts. Typical time to show: website {seconds(found.alerts.latency.web.median_s)},
-          iPhone {seconds(found.alerts.latency.ios.median_s)}. Reached {found.reach.reached} of{" "}
-          {found.reach.family_accounts} family accounts.
+          {found.alerts.alerts} alerts. Typical time to show: website{" "}
+          {seconds(found.alerts.latency.web.median_s)}, iPhone{" "}
+          {seconds(found.alerts.latency.ios.median_s)}. Reached{" "}
+          {found.reach.reached} of {found.reach.family_accounts} family
+          accounts.
           {found.alerts.corrections_per_100 !== null &&
             ` Corrections: ${found.alerts.corrections_per_100} per 100 alerts.`}
         </p>
@@ -69,12 +83,20 @@ export function ConsolePilot({ token }: { token: string }) {
         <h3 className="font-medium">Choices people made</h3>
         <table className="numerals w-full text-left">
           <caption className="sr-only">Consent choices per feature</caption>
-          <thead className="text-xs text-muted-foreground">
+          <thead className="text-caption text-muted-foreground">
             <tr>
-              <th scope="col" className="py-1">Feature</th>
-              <th scope="col" className="py-1">Yes</th>
-              <th scope="col" className="py-1">No</th>
-              <th scope="col" className="py-1">Turned off later</th>
+              <th scope="col" className="py-1">
+                Feature
+              </th>
+              <th scope="col" className="py-1">
+                Yes
+              </th>
+              <th scope="col" className="py-1">
+                No
+              </th>
+              <th scope="col" className="py-1">
+                Turned off later
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -88,7 +110,10 @@ export function ConsolePilot({ token }: { token: string }) {
             ))}
           </tbody>
         </table>
-        <p className="text-xs text-muted-foreground">Counts recorded choices; built-in demo personas count as yes without a record.</p>
+        <p className="text-caption text-muted-foreground">
+          Counts recorded choices; built-in demo personas count as yes without a
+          record.
+        </p>
       </section>
       <section>
         <h3 className="font-medium">Surveys (1 = disagree, 5 = agree)</h3>
@@ -97,7 +122,8 @@ export function ConsolePilot({ token }: { token: string }) {
         ) : (
           surveys.map(([kind, s]) => (
             <p key={kind}>
-              {SURVEY_WORDS[kind] ?? kind}: {s.answers} answered, {s.skipped} skipped
+              {SURVEY_WORDS[kind] ?? kind}: {s.answers} answered, {s.skipped}{" "}
+              skipped
               {s.means.length > 0 && `; averages ${s.means.join(", ")}`}.
             </p>
           ))
@@ -105,16 +131,27 @@ export function ConsolePilot({ token }: { token: string }) {
       </section>
       <section>
         <h3 className="font-medium">Feedback from the app</h3>
-        <p className="text-xs text-muted-foreground">Newest first. Role and time only, never who sent it.</p>
+        <p className="text-caption text-muted-foreground">
+          Newest first. Role and time only, never who sent it.
+        </p>
         {!feedback || feedback.length === 0 ? (
-          <p className="text-muted-foreground">{feedback ? "No feedback yet." : "Feedback is not available right now."}</p>
+          <p className="text-muted-foreground">
+            {feedback
+              ? "No feedback yet."
+              : "Feedback is not available right now."}
+          </p>
         ) : (
           <ul className="mt-2 space-y-2">
             {feedback.map((f) => (
-              <li key={`${f.created_at}-${f.role}`} className="rounded-md border p-2">
-                <p className="text-xs text-muted-foreground">
+              <li
+                key={`${f.created_at}-${f.role}`}
+                className="rounded-md border p-2"
+              >
+                <p className="text-caption text-muted-foreground">
                   {f.role === "parent" ? "Parent" : "Student"} ·{" "}
-                  <time dateTime={f.created_at}>{new Date(f.created_at).toLocaleString()}</time>
+                  <time dateTime={f.created_at}>
+                    {new Date(f.created_at).toLocaleString()}
+                  </time>
                 </p>
                 <p className="mt-1 whitespace-pre-wrap break-words">{f.text}</p>
               </li>

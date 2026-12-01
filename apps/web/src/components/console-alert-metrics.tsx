@@ -8,11 +8,15 @@ const PERIODS = [7, 30, 90] as const;
 
 function seconds(value: number | null): string {
   if (value === null) return "no deliveries";
-  return value < 120 ? `${value.toFixed(1)} seconds` : `${(value / 60).toFixed(1)} minutes`;
+  return value < 120
+    ? `${value.toFixed(1)} seconds`
+    : `${(value / 60).toFixed(1)} minutes`;
 }
 
 function rate(count: number, per100: number | null): string {
-  return per100 === null ? "no alerts yet" : `${per100} per 100 alerts (${count} in all)`;
+  return per100 === null
+    ? "no alerts yet"
+    : `${per100} per 100 alerts (${count} in all)`;
 }
 
 /** Delivery time per device type, corrections and repeats, for a chosen period. */
@@ -32,8 +36,12 @@ export function ConsoleAlertMetrics({ token }: { token: string }) {
   }, [days, token]);
 
   return (
-    <div className="space-y-3 text-sm">
-      <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Period">
+    <div className="space-y-3 text-body">
+      <div
+        className="flex flex-wrap items-center gap-2"
+        role="group"
+        aria-label="Period"
+      >
         <span className="text-muted-foreground">Last</span>
         {PERIODS.map((d) => (
           <button
@@ -47,8 +55,14 @@ export function ConsoleAlertMetrics({ token }: { token: string }) {
           </button>
         ))}
       </div>
-      {error && <p>Alert numbers could not be loaded. Is the demo server running?</p>}
-      {found && found.alerts === 0 && <p className="text-muted-foreground">No alerts in the last {days} days.</p>}
+      {error && (
+        <p>Alert numbers could not be loaded. Is the demo server running?</p>
+      )}
+      {found && found.alerts === 0 && (
+        <p className="text-muted-foreground">
+          No alerts in the last {days} days.
+        </p>
+      )}
       {found && found.alerts > 0 && (
         <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
           <div>
@@ -58,21 +72,33 @@ export function ConsoleAlertMetrics({ token }: { token: string }) {
           {(["web", "ios"] as const).map((client) => (
             <div key={client}>
               <dt className="text-muted-foreground">
-                Time to show on {client === "web" ? "the website" : "iPhone"} (from the server receiving it)
+                Time to show on {client === "web" ? "the website" : "iPhone"}{" "}
+                (from the server receiving it)
               </dt>
               <dd className="tabular-nums">
-                Typical {seconds(found.latency[client].median_s)}; slowest 5% {seconds(found.latency[client].p95_s)}{" "}
-                ({found.latency[client].deliveries} {found.latency[client].deliveries === 1 ? "delivery" : "deliveries"})
+                Typical {seconds(found.latency[client].median_s)}; slowest 5%{" "}
+                {seconds(found.latency[client].p95_s)} (
+                {found.latency[client].deliveries}{" "}
+                {found.latency[client].deliveries === 1
+                  ? "delivery"
+                  : "deliveries"}
+                )
               </dd>
             </div>
           ))}
           <div>
             <dt className="text-muted-foreground">Corrections</dt>
-            <dd className="tabular-nums">{rate(found.corrections, found.corrections_per_100)}</dd>
+            <dd className="tabular-nums">
+              {rate(found.corrections, found.corrections_per_100)}
+            </dd>
           </div>
           <div>
-            <dt className="text-muted-foreground">Repeats (same alert shown twice to one person)</dt>
-            <dd className="tabular-nums">{rate(found.duplicates, found.duplicates_per_100)}</dd>
+            <dt className="text-muted-foreground">
+              Repeats (same alert shown twice to one person)
+            </dt>
+            <dd className="tabular-nums">
+              {rate(found.duplicates, found.duplicates_per_100)}
+            </dd>
           </div>
         </dl>
       )}
