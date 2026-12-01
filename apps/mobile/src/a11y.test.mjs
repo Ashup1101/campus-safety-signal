@@ -1,22 +1,19 @@
 // Screen readers: every button on the main screens says it is a button, and a button without
 // visible text says what it does. A static check of the source files (no phone needed).
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { test } from "node:test";
 
-const FILES = [
-  "screens/StudentHome.tsx",
-  "screens/ParentHome.tsx",
-  "screens/Settings.tsx",
-  "components/AlertCard.tsx",
-  // v19: the alert pop-up, call buttons, What to do and feedback.
-  "components/AlertPopup.tsx",
-  "components/WhatToDo.tsx",
-  // v20: the shared Button.
-  "components/ui/Button.tsx",
-  "screens/Login.tsx",
-  "components/CommunityNotes.tsx",
-];
+// Every screen and component with a Pressable (v21: all of them, found on disk, not a fixed list).
+const FILES = ["screens", "components", "components/ui", "components/states"]
+  .flatMap((dir) => {
+    try {
+      return readdirSync(new URL(dir, import.meta.url)).filter((f) => f.endsWith(".tsx")).map((f) => `${dir}/${f}`);
+    } catch {
+      return [];
+    }
+  })
+  .filter((file) => readFileSync(new URL(file, import.meta.url), "utf8").includes("<Pressable"));
 
 function pressables(source) {
   const found = [];
