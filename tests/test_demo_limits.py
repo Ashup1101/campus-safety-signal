@@ -69,3 +69,11 @@ def test_sign_in_links_are_limited_per_address_of_the_caller(client: TestClient)
     assert codes[:10] == [202] * 10
     last = client.post("/api/signin", json={"email": "late@example.edu"})
     assert last.status_code == 429 and last.json()["detail"] == TOO_MANY
+
+
+def test_missing_map_tiles_answer_404_with_cors(
+    client: TestClient, caplog: pytest.LogCaptureFixture
+) -> None:
+    response = client.get("/tiles/bloomington.pmtiles", headers={"Origin": "http://localhost:3100"})
+    assert response.status_code == 404
+    assert response.headers.get("access-control-allow-origin") == "http://localhost:3100"
