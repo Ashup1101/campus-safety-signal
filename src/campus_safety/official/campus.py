@@ -239,6 +239,7 @@ class CampusConfig:
             "id": self.id,
             "name": self.name,
             "short_name": self.short_name,
+            "timezone": self.timezone.key,
             "institution": self.institution or self.short_name,
             "console_title": self.console_title or f"{self.short_name} demo console",
             "theme": self.theme.public(),

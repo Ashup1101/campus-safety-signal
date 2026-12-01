@@ -98,6 +98,10 @@ def test_ipaws_params_are_checked(tmp_path: Path, params: dict[str, Any], field:
         campus.load(write(tmp_path, data))
 
 
+def test_public_campus_names_its_time_zone() -> None:
+    assert campus.load().public()["timezone"] == "America/Indiana/Indianapolis"
+
+
 def test_ipaws_defaults_to_the_weather_category(tmp_path: Path) -> None:
     (wx,) = campus.load(write(tmp_path, {**VALID, "alert_sources": [IPAWS]})).alert_sources
     assert (wx.category, wx.all_clear_words) == ("weather", ("Cancel",))

@@ -7,6 +7,7 @@ export interface Campus {
   id: string;
   name: string;
   short_name: string;
+  timezone: string; // IANA zone: weather "Until" times are shown in campus time
   institution: string;
   console_title: string;
   theme: { primary: string; primary_dark: string };
@@ -26,6 +27,7 @@ export const IU: Campus = {
   id: "iu_bloomington",
   name: "Indiana University Bloomington",
   short_name: "IU Bloomington",
+  timezone: "America/Indiana/Indianapolis",
   institution: "IU",
   console_title: "IUPD demo console",
   theme: { primary: "#9b1c31", primary_dark: "#e8667a" },
@@ -90,6 +92,7 @@ export function withDefaults(found: unknown): Campus {
     id: text(f.id, IU.id),
     name: text(f.name, IU.name),
     short_name: text(f.short_name, IU.short_name),
+    timezone: text(f.timezone, IU.timezone),
     institution: text(f.institution, IU.institution),
     console_title: text(f.console_title, IU.console_title),
     theme: { primary: theme.primary, primary_dark: theme.primary_dark },

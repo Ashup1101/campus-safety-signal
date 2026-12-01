@@ -248,8 +248,43 @@ export interface AlertThread {
   area: string[];
 }
 
+// A source's all-clear, a CAP Cancel, or a weather warning the server closed when it expired.
+const CLOSING = new Set(["normal", "cancel", "expired"]);
+
 function isAllClear(alert: Alert): boolean {
-  return alert.closed === true || alert.status.toLowerCase() === "normal";
+  return alert.closed === true || CLOSING.has(alert.status.toLowerCase());
+}
+
+// Weather warnings (v22): the card's own words. Null for every other alert.
+export interface WeatherWords {
+  title: string; // "Tornado Warning"
+  until: string | null; // "Until 3:45 PM" in campus time
+  from: string | null; // "From NWS Indianapolis IN via FEMA IPAWS"
+  ended: "Expired" | "Cancelled" | null;
+}
+
+export function weatherWords(thread: Pick<AlertThread, "alerts" | "latest">, timeZone: string): WeatherWords | null {
+  const named = [...thread.alerts].reverse().find((a) => a.event);
+  if (!named?.event) return null;
+  const { latest } = thread;
+  const ends = latest.expires_at ?? named.expires_at;
+  const status = latest.status.toLowerCase();
+  const sender = latest.sender_name ?? named.sender_name;
+  return {
+    title: named.event,
+    until: ends ? `Until ${campusTime(ends, timeZone)}` : null,
+    from: sender ? `From ${sender} via FEMA IPAWS` : null,
+    ended: status === "expired" ? "Expired" : status === "cancel" ? "Cancelled" : null,
+  };
+}
+
+export function campusTime(iso: string, timeZone: string): string {
+  const at = new Date(iso);
+  try {
+    return at.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone });
+  } catch {
+    return at.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }); // unknown zone
+  }
 }
 
 // Same as THREAD_GAP in demo_server/threads.py: after this long without an update a thread is no

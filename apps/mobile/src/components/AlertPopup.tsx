@@ -4,7 +4,8 @@ import { AccessibilityInfo, Modal, Pressable, ScrollView, Text, View, findNodeHa
 import { useReducedMotion } from "react-native-reanimated";
 import { motionFor } from "../motion";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
-import type { AlertThread, SegmentFeature } from "../shared/api";
+import { useCampus } from "../client";
+import { weatherWords, type AlertThread, type SegmentFeature } from "../shared/api";
 import tokens from "../shared/tokens.json";
 import { ThreadCard } from "./AlertCard";
 import { EmergencyContacts } from "./EmergencyContacts";
@@ -35,6 +36,7 @@ export function AlertPopup({
   children?: ReactNode; // inside the card: the student's check-in buttons
 }) {
   const [guide, setGuide] = useState(false);
+  const campus = useCampus();
   const reduce = useReducedMotion(); // Reduce Motion: the sheet fades in instead of sliding
   const heading = useRef<ComponentRef<typeof Text>>(null);
   const open = thread !== null;
@@ -57,7 +59,7 @@ export function AlertPopup({
         <SafeAreaView className="flex-1 bg-background dark:bg-background-dark" edges={["top", "bottom"]}>
           <View className="flex-row items-center px-4 pb-2 pt-1">
             <Text ref={heading} accessibilityRole="header" className={`flex-1 ${ui.title}`}>
-              {thread ? tokens.alert[thread.tone].label : ""}
+              {thread ? (weatherWords(thread, campus.timezone)?.title ?? tokens.alert[thread.tone].label) : ""}
             </Text>
             <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} hitSlop={8} className="min-h-11 min-w-11 items-center justify-center">
               <X size={22} color={muted} />
