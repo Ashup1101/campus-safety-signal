@@ -56,6 +56,18 @@ def presidio_names() -> Names:
     return lambda text: screen.names(text)
 
 
+def contact_details(text: str) -> str | None:
+    """Why in-app feedback cannot keep this text (hidden characters, email, link, phone number),
+    or None. Feedback is read in the console, so it never stores ways to reach a person (v21)."""
+    if _HIDDEN.search(text):
+        return "hidden characters"
+    clean = unicodedata.normalize("NFKC", text)
+    for pattern, reason in ((_EMAIL, "email"), (_LINK, "link"), (_PHONE, "phone number")):
+        if pattern.search(clean):
+            return reason
+    return None
+
+
 def check(text: str, cfg: NotesConfig, names: Names) -> Verdict:
     if _HIDDEN.search(text):
         return Verdict("blocked", "hidden characters")

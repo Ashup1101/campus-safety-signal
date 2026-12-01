@@ -51,3 +51,20 @@ def test_feedback_limits(client: TestClient) -> None:
     assert too_many.status_code == 429 and "tomorrow" in too_many.json()["detail"]
     mom = login(client, "parent_mom")
     assert client.post("/api/feedback", headers=mom, json={"text": "x" * 1000}).status_code == 201
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Email me at kim@example.test",
+        "see hxxps://example[.]test/x",
+        "call 812 555 0199",
+        "hi\u200bthere",
+    ],
+)
+def test_feedback_never_keeps_contact_details(client: TestClient, text: str) -> None:
+    sam = login(client, "student_sam")
+    response = client.post("/api/feedback", headers=sam, json={"text": text})
+    assert response.status_code == 422 and "leave out" in response.json()["detail"]
+    console = login(client, "console")
+    assert client.get("/api/console/feedback", headers=console).json() == []

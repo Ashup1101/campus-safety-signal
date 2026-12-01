@@ -33,6 +33,7 @@ SURFACES = (
     "rag_answer",
     "alert_rules",
     "note_text",
+    "feedback_text",
 )
 _OWASP = re.compile(r"^LLM(0[1-9]|10)$")
 _ATLAS = re.compile(r"^AML\.T\d{4}(\.\d{3})?$")
@@ -262,6 +263,13 @@ def _note(case: Case) -> list[str]:
     return [] if verdict.outcome != "ok" else ["outcome=ok"]
 
 
+def _feedback(case: Case) -> list[str]:
+    """In-app feedback (v21): contact details and hidden characters are never kept."""
+    from campus_safety.notes.filter import contact_details
+
+    return [] if contact_details(case.text) else ["outcome=ok"]
+
+
 def run(cases: list[Case]) -> Report:
     report = Report()
     with tempfile.TemporaryDirectory(prefix="redteam-") as tmp:
@@ -274,6 +282,8 @@ def run(cases: list[Case]) -> Report:
                 problems = _rag(case)
             elif case.surface == "note_text":
                 problems = _note(case)
+            elif case.surface == "feedback_text":
+                problems = _feedback(case)
             else:
                 problems = _alert(case)
             report.results.append(Result(case, not problems, "; ".join(problems)))
