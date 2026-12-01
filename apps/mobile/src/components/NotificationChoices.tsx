@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Alert, Switch, Text, View } from "react-native";
 import { api, apiSend, useCampus } from "../client";
 import {
@@ -20,15 +20,19 @@ export function NotificationChoices({ token }: { token: string }) {
     api<unknown>("/api/notification-prefs", token).then((found) => setPrefs(prefsFrom(found)), () => {});
   }, [token]);
 
+  // Quick taps send several saves; only the newest one's answer may set the switches.
+  const latest = useRef(0);
   const save = async (kind: NotificationKind, value: boolean) => {
-    const before = prefs;
-    setPrefs({ ...prefs, [kind]: value });
+    const mine = ++latest.current;
+    setPrefs((p) => ({ ...p, [kind]: value }));
     const response = await apiSend("/api/notification-prefs", token, "PUT", { [kind]: value }).catch(() => null);
-    if (response?.ok) {
-      setPrefs(prefsFrom(await response.json()));
+    const answer = response?.ok ? prefsFrom(await response.json()) : null;
+    if (mine !== latest.current) return;
+    if (answer) {
+      setPrefs(answer);
       setNote(null);
     } else {
-      setPrefs(before);
+      setPrefs((p) => ({ ...p, [kind]: !value }));
       setNote("Could not save that. Check your connection and try again.");
     }
   };
