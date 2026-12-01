@@ -1,17 +1,30 @@
 "use client";
 
 import "maplibre-gl/dist/maplibre-gl.css";
-import type { ExpressionSpecification, GeoJSONSource, Map as MapLibre, Popup } from "maplibre-gl";
+import type {
+  ExpressionSpecification,
+  GeoJSONSource,
+  Map as MapLibre,
+  Popup,
+} from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
 import { BOUNDS, CENTER, baseStyle } from "@/components/activity-map";
 import { mapBounds, mapCenter } from "@/lib/campus";
 import { color, tokens, useCampus } from "@/lib/client";
-import { mapNight, nightLabel, zoneLevels, type Forecasts, type ZoneShapes } from "@/lib/console";
+import {
+  mapNight,
+  nightLabel,
+  zoneLevels,
+  type Forecasts,
+  type ZoneShapes,
+} from "@/lib/console";
 
 function shaded(shapes: ZoneShapes | null, forecasts: Forecasts | null) {
   const night = forecasts ? mapNight(forecasts).night : null;
   const levels = forecasts ? zoneLevels(forecasts, night) : new Map();
-  const reasons = new Map((forecasts?.tonight.zones ?? []).map((z) => [z.zonecode, z.reason]));
+  const reasons = new Map(
+    (forecasts?.tonight.zones ?? []).map((z) => [z.zonecode, z.reason]),
+  );
   return {
     type: "FeatureCollection" as const,
     features: (shapes?.features ?? [])
@@ -70,7 +83,10 @@ export function ConsoleForecastMap({
         attributionControl: { compact: true },
       });
       instance = created;
-      created.addControl(new maplibre.NavigationControl({ showCompass: false }), "top-right");
+      created.addControl(
+        new maplibre.NavigationControl({ showCompass: false }),
+        "top-right",
+      );
       created.on("load", () => {
         const tone = dark ? "dark" : "light";
         const fill: ExpressionSpecification = [
@@ -82,7 +98,10 @@ export function ConsoleForecastMap({
           tokens.activity.elevated[tone],
           tokens.activity.quiet[tone],
         ];
-        created.addSource("forecast", { type: "geojson", data: shaded(null, null) });
+        created.addSource("forecast", {
+          type: "geojson",
+          data: shaded(null, null),
+        });
         created.addLayer({
           id: "forecast-fill",
           type: "fill",
@@ -107,8 +126,16 @@ export function ConsoleForecastMap({
             .setDOMContent(body)
             .addTo(created);
         });
-        created.on("mouseenter", "forecast-fill", () => (created.getCanvas().style.cursor = "pointer"));
-        created.on("mouseleave", "forecast-fill", () => (created.getCanvas().style.cursor = ""));
+        created.on(
+          "mouseenter",
+          "forecast-fill",
+          () => (created.getCanvas().style.cursor = "pointer"),
+        );
+        created.on(
+          "mouseleave",
+          "forecast-fill",
+          () => (created.getCanvas().style.cursor = ""),
+        );
         map.current = created;
         setReady(true);
       });
@@ -124,22 +151,34 @@ export function ConsoleForecastMap({
 
   useEffect(() => {
     if (!ready) return;
-    (map.current?.getSource("forecast") as GeoJSONSource | undefined)?.setData(shaded(shapes, forecasts));
+    (map.current?.getSource("forecast") as GeoJSONSource | undefined)?.setData(
+      shaded(shapes, forecasts),
+    );
   }, [ready, shapes, forecasts]);
 
-  const shown = forecasts ? mapNight(forecasts) : { night: null, tonight: false };
+  const shown = forecasts
+    ? mapNight(forecasts)
+    : { night: null, tonight: false };
   return (
     <div className="space-y-2">
-      <p className="text-sm text-muted-foreground">
-        {shown.night
-          ? `${shown.tonight ? "Tonight" : "First forecast night"} (${nightLabel(shown.night)}), 10 pm to 4 am. Made by: ${forecasts?.method_words}. Calls for service, not crimes.`
-          : "No forecast imported yet. Nothing is shown rather than a guess."}
+      <p className="text-body text-muted-foreground">
+        {!forecasts
+          ? "Loading the forecast…"
+          : shown.night
+            ? `${shown.tonight ? "Tonight" : "First forecast night"} (${nightLabel(shown.night)}), 10 pm to 4 am. Made by: ${forecasts?.method_words}. Calls for service, not crimes.`
+            : "No forecast imported yet. Nothing is shown rather than a guess."}
       </p>
-      <div ref={container} className="h-[420px] w-full overflow-hidden rounded-xl" />
-      <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
+      <div
+        ref={container}
+        className="h-[420px] w-full overflow-hidden rounded-card"
+      />
+      <div className="flex flex-wrap gap-3 text-caption text-muted-foreground">
         {(["quiet", "elevated", "high"] as const).map((level) => (
           <span key={level} className="inline-flex items-center gap-1.5">
-            <span className="inline-block size-3 rounded-sm" style={{ background: color(tokens.activity[level], dark) }} />
+            <span
+              className="inline-block size-3 rounded-sm"
+              style={{ background: color(tokens.activity[level], dark) }}
+            />
             {tokens.activity[level].label}
           </span>
         ))}

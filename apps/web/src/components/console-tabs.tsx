@@ -1,6 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import { ConsoleAlertMetrics } from "@/components/console-alert-metrics";
 import { ChartWithTable } from "@/components/console-charts";
 import { ConsoleForecastMap } from "@/components/console-forecast-map";
@@ -12,7 +18,13 @@ import { ConsoleOutlook } from "@/components/console-outlook";
 import { ConsolePilot } from "@/components/console-pilot";
 import { ConsoleReassurance } from "@/components/console-reassurance";
 import { ConsoleTrends } from "@/components/console-trends";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { api, color, tokens } from "@/lib/client";
 import {
   monthlyTotals,
@@ -30,7 +42,18 @@ import {
   type ZoneShapes,
 } from "@/lib/console";
 
-const TABS = ["Overview", "Forecasts", "Gaps", "Cross-check", "Archive", "Alerts", "Notes", "Models", "Pilot", "Health"] as const;
+const TABS = [
+  "Overview",
+  "Forecasts",
+  "Gaps",
+  "Cross-check",
+  "Archive",
+  "Alerts",
+  "Notes",
+  "Models",
+  "Pilot",
+  "Health",
+] as const;
 type Tab = (typeof TABS)[number];
 
 function useConsole<T>(path: string | null, token: string): T | null {
@@ -48,7 +71,15 @@ function useConsole<T>(path: string | null, token: string): T | null {
   return found;
 }
 
-function Panel({ title, description, children }: { title: string; description: string; children: ReactNode }) {
+function Panel({
+  title,
+  description,
+  children,
+}: {
+  title: string;
+  description: string;
+  children: ReactNode;
+}) {
   return (
     <Card>
       <CardHeader>
@@ -60,12 +91,20 @@ function Panel({ title, description, children }: { title: string; description: s
   );
 }
 
-function Table({ head, rows, caption }: { head: string[]; rows: (string | number)[][]; caption: string }) {
+function Table({
+  head,
+  rows,
+  caption,
+}: {
+  head: string[];
+  rows: (string | number)[][];
+  caption: string;
+}) {
   return (
-    <div className="overflow-x-auto rounded-lg border">
-      <table className="numerals w-full text-left text-sm">
+    <div className="overflow-x-auto rounded-field border">
+      <table className="numerals w-full text-left text-body">
         <caption className="sr-only">{caption}</caption>
-        <thead className="text-xs text-muted-foreground">
+        <thead className="text-caption text-muted-foreground">
           <tr className="border-b">
             {head.map((h) => (
               <th key={h} scope="col" className="p-2 font-medium">
@@ -91,9 +130,18 @@ function Table({ head, rows, caption }: { head: string[]; rows: (string | number
 }
 
 function GapsTab({ token, realOnly }: { token: string; realOnly: boolean }) {
-  const gaps = useConsole<GapRow[]>(`/api/console/gaps?real_only=${realOnly}`, token);
-  if (!gaps) return <p className="text-sm text-muted-foreground">Loading gaps…</p>;
-  if (gaps.length === 0) return <p className="text-sm text-muted-foreground">No gap report in the warehouse yet.</p>;
+  const gaps = useConsole<GapRow[]>(
+    `/api/console/gaps?real_only=${realOnly}`,
+    token,
+  );
+  if (!gaps)
+    return <p className="text-body text-muted-foreground">Loading gaps…</p>;
+  if (gaps.length === 0)
+    return (
+      <p className="text-body text-muted-foreground">
+        No gap report in the warehouse yet.
+      </p>
+    );
   const head = ["Gap", "Source", "From", "To", "Real days covered", "Why"];
   if (!realOnly) head.push("Synthetic rows (labeled)");
   return (
@@ -118,18 +166,30 @@ function GapsTab({ token, realOnly }: { token: string; realOnly: boolean }) {
 
 function CrossCheckTab({ token }: { token: string }) {
   const data = useConsole<CrossCheck>("/api/console/cross-check", token);
-  if (!data) return <p className="text-sm text-muted-foreground">Loading the cross-check…</p>;
+  if (!data)
+    return (
+      <p className="text-body text-muted-foreground">
+        Loading the cross-check…
+      </p>
+    );
   const totals = monthlyTotals(data.rows);
   return (
     <>
-      <p className="text-sm">{data.note}</p>
+      <p className="text-body">{data.note}</p>
       {totals.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No overlapping months yet.</p>
+        <p className="text-body text-muted-foreground">
+          No overlapping months yet.
+        </p>
       ) : (
         <Table
           caption="IU log entries and city police calls per month and category, last 12 months"
           head={["Month", "Category", "IU log entries", "City police calls"]}
-          rows={totals.map((t) => [t.month.slice(0, 7), t.category, t.iu, t.bpd])}
+          rows={totals.map((t) => [
+            t.month.slice(0, 7),
+            t.category,
+            t.iu,
+            t.bpd,
+          ])}
         />
       )}
       {data.calibration.length > 0 && (
@@ -151,14 +211,27 @@ function CrossCheckTab({ token }: { token: string }) {
 
 function ArchiveTab({ token, dark }: { token: string; dark: boolean }) {
   const years = useConsole<ArchiveYear[]>("/api/console/archive", token);
-  if (!years) return <p className="text-sm text-muted-foreground">Loading archive coverage…</p>;
-  if (years.length === 0) return <p className="text-sm text-muted-foreground">No archive listings stored yet.</p>;
+  if (!years)
+    return (
+      <p className="text-body text-muted-foreground">
+        Loading archive coverage…
+      </p>
+    );
+  if (years.length === 0)
+    return (
+      <p className="text-body text-muted-foreground">
+        No archive listings stored yet.
+      </p>
+    );
   const most = Math.max(...years.map((y) => y.listed), 1);
   return (
     <ChartWithTable
       title="Archived copies of the IU crime log per year"
       chart={
-        <ol className="space-y-1 text-xs" aria-label="Parsed copies out of listed copies per year">
+        <ol
+          className="space-y-1 text-caption"
+          aria-label="Parsed copies out of listed copies per year"
+        >
           {years.map((y) => (
             <li key={y.year} className="flex items-center gap-2">
               <span className="w-10 tabular-nums">{y.year}</span>
@@ -182,7 +255,13 @@ function ArchiveTab({ token, dark }: { token: string; dark: boolean }) {
         <Table
           caption="Archive coverage per year"
           head={["Year", "Listed", "Read", "Could not read", "Not fetched yet"]}
-          rows={years.map((y) => [y.year, y.listed, y.parsed, y.failed, y.not_fetched])}
+          rows={years.map((y) => [
+            y.year,
+            y.listed,
+            y.parsed,
+            y.failed,
+            y.not_fetched,
+          ])}
         />
       }
     />
@@ -202,7 +281,11 @@ function ForecastsTab({ token, dark }: { token: string; dark: boolean }) {
       {card && (
         <Table
           caption="How the forecast scored on past years it did not see"
-          head={["Method", "Error (deviance, lower is better)", "Typical miss (calls)"]}
+          head={[
+            "Method",
+            "Error (deviance, lower is better)",
+            "Typical miss (calls)",
+          ]}
           rows={Object.entries(card.scores)
             .filter(([, s]) => s)
             .map(([name, s]) => [
@@ -217,8 +300,9 @@ function ForecastsTab({ token, dark }: { token: string; dark: boolean }) {
         />
       )}
       {card && (
-        <p className="text-xs text-muted-foreground">
-          In use: {forecasts?.method_words}. Trained {new Date(card.trained_at).toLocaleDateString()}. The model is used
+        <p className="text-caption text-muted-foreground">
+          In use: {forecasts?.method_words}. Trained{" "}
+          {new Date(card.trained_at).toLocaleDateString()}. The model is used
           only when it beats both simpler methods.
         </p>
       )}
@@ -227,15 +311,45 @@ function ForecastsTab({ token, dark }: { token: string; dark: boolean }) {
 }
 
 /** Console sections as tabs (arrow keys move between them) with a remembered real-only switch. */
-export function ConsoleTabs({ token, dark, overview }: { token: string; dark: boolean; overview: ReactNode }) {
+export function ConsoleTabs({
+  token,
+  dark,
+  overview,
+}: {
+  token: string;
+  dark: boolean;
+  overview: ReactNode;
+}) {
   const [tab, setTab] = useState<Tab>("Overview");
   // Rendered only after sign-in (client side), so the stored choice is readable at once.
-  const [realOnly, setRealOnly] = useState(() => (typeof window === "undefined" ? true : readRealOnly()));
+  const [realOnly, setRealOnly] = useState(() =>
+    typeof window === "undefined" ? true : readRealOnly(),
+  );
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
-  const health = useConsole<SourceHealth[]>(tab === "Health" ? "/api/console/health" : null, token);
-  const database = useConsole<DatabaseInfo>(tab === "Health" ? "/api/console/database" : null, token);
-  const pushes = useConsole<PushCounts>(tab === "Health" ? "/api/console/push" : null, token);
-  const alertSources = useConsole<AlertSourceRow[]>(tab === "Health" ? "/api/console/sources" : null, token);
+  const health = useConsole<SourceHealth[]>(
+    tab === "Health" ? "/api/console/health" : null,
+    token,
+  );
+  const database = useConsole<DatabaseInfo>(
+    tab === "Health" ? "/api/console/database" : null,
+    token,
+  );
+  const pushes = useConsole<PushCounts>(
+    tab === "Health" ? "/api/console/push" : null,
+    token,
+  );
+  const alertSources = useConsole<AlertSourceRow[]>(
+    tab === "Health" ? "/api/console/sources" : null,
+    token,
+  );
+
+  // Keep the active tab in view in the scrolling row.
+  useEffect(() => {
+    buttons.current[TABS.indexOf(tab)]?.scrollIntoView?.({
+      block: "nearest",
+      inline: "nearest",
+    });
+  }, [tab]);
 
   const toggle = () => {
     setRealOnly((value) => {
@@ -245,7 +359,8 @@ export function ConsoleTabs({ token, dark, overview }: { token: string; dark: bo
   };
 
   const onKey = (event: KeyboardEvent, index: number) => {
-    const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+    const step =
+      event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
     if (!step) return;
     const next = (index + step + TABS.length) % TABS.length;
     setTab(TABS[next]);
@@ -256,7 +371,11 @@ export function ConsoleTabs({ token, dark, overview }: { token: string; dark: bo
     <div className="space-y-4">
       {/* The tab bar stays in reach while long tabs scroll (solid background, no blur). */}
       <div className="sticky top-0 z-10 -mx-1 flex flex-wrap items-center gap-3 bg-background px-1 py-2">
-        <div role="tablist" aria-label="Console sections" className="flex flex-wrap gap-1 rounded-lg border bg-card p-1">
+        <div
+          role="tablist"
+          aria-label="Console sections"
+          className="flex max-w-full flex-nowrap gap-1 overflow-x-auto rounded-field border bg-card p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
           {TABS.map((name, i) => (
             <button
               key={name}
@@ -270,13 +389,13 @@ export function ConsoleTabs({ token, dark, overview }: { token: string; dark: bo
               tabIndex={tab === name ? 0 : -1}
               onClick={() => setTab(name)}
               onKeyDown={(e) => onKey(e, i)}
-              className="rounded-md px-3 py-1.5 text-sm aria-selected:bg-primary aria-selected:text-primary-foreground"
+              className="shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-body aria-selected:bg-primary aria-selected:text-primary-foreground"
             >
               {name}
             </button>
           ))}
         </div>
-        <label className="ml-auto inline-flex items-center gap-2 text-sm">
+        <label className="ml-auto inline-flex items-center gap-2 text-body">
           <button
             type="button"
             role="switch"
@@ -294,7 +413,13 @@ export function ConsoleTabs({ token, dark, overview }: { token: string; dark: bo
         </label>
       </div>
       {TABS.map((name, i) => (
-        <div key={name} role="tabpanel" id={`panel-${i}`} aria-labelledby={`tab-${i}`} hidden={tab !== name}>
+        <div
+          key={name}
+          role="tabpanel"
+          id={`panel-${i}`}
+          aria-labelledby={`tab-${i}`}
+          hidden={tab !== name}
+        >
           {tab === name && name === "Overview" && overview}
           {tab === name && name === "Forecasts" && (
             <Panel
@@ -338,7 +463,9 @@ export function ConsoleTabs({ token, dark, overview }: { token: string; dark: bo
               description="How fast alerts reach screens, and how often they were corrected or repeated."
             >
               <ConsoleAlertMetrics token={token} />
-              <h3 className="pt-2 text-sm font-medium">Family check-ins (counts only, since the demo started)</h3>
+              <h3 className="pt-2 text-body font-medium">
+                Family check-ins (counts only, since the demo started)
+              </h3>
               <ConsoleReassurance token={token} />
             </Panel>
           )}
@@ -351,22 +478,38 @@ export function ConsoleTabs({ token, dark, overview }: { token: string; dark: bo
             </Panel>
           )}
           {tab === name && name === "Models" && (
-            <Panel title="Models" description="Which method each small model uses, and why. Rules stay until a model wins.">
+            <Panel
+              title="Models"
+              description="Which method each small model uses, and why. Rules stay until a model wins."
+            >
               <ConsoleModels token={token} />
             </Panel>
           )}
           {tab === name && name === "Pilot" && (
-            <Panel title="Pilot" description="The pilot in numbers: delivery, reach, choices and surveys. Never a person.">
+            <Panel
+              title="Pilot"
+              description="The pilot in numbers: delivery, reach, choices and surveys. Never a person."
+            >
               <ConsolePilot token={token} />
             </Panel>
           )}
           {tab === name && name === "Health" && (
-            <Panel title="Data health" description="How fresh each public source is (real data only).">
-              <ConsoleHealth sources={health} database={database} pushes={pushes} />
+            <Panel
+              title="Data health"
+              description="How fresh each public source is (real data only)."
+            >
+              <ConsoleHealth
+                sources={health}
+                database={database}
+                pushes={pushes}
+              />
             </Panel>
           )}
           {tab === name && name === "Health" && (
-            <Panel title="Alert sources" description="Each official alert channel in the campus config.">
+            <Panel
+              title="Alert sources"
+              description="Each official alert channel in the campus config."
+            >
               <ConsoleAlertSources rows={alertSources} />
             </Panel>
           )}
