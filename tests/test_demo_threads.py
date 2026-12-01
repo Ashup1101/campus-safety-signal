@@ -137,3 +137,37 @@ def test_each_source_closes_only_on_its_own_all_clear_word() -> None:
     last, closed = threads.assign(cap("cancel"), T0 + timedelta(minutes=9))
     assert (last, closed) == (opened, True)
     assert not threads.assign(alert("Cancel"), T0)[1]  # and CAP's word means nothing to Rave
+
+
+def warning(identifier: str, status: str = "Extreme", refs: tuple[str, ...] = ()) -> OfficialAlert:
+    return OfficialAlert(
+        source="fema_ipaws",
+        kind="ipaws",
+        text="Made-up warning.",
+        verification="official",
+        official_at=T0,
+        status=status,
+        external_id=identifier,
+        all_clear_words=("Cancel",),
+        references=refs,
+    )
+
+
+def test_weather_warnings_thread_by_cap_references() -> None:
+    threads = Threads()
+    tornado, _ = threads.assign(warning("tor-1"), T0)
+    flood, _ = threads.assign(warning("ffw-1"), T0 + timedelta(minutes=1))
+    update, closed_update = threads.assign(
+        warning("svs-1", refs=("tor-1",)), T0 + timedelta(minutes=10)
+    )
+    again, _ = threads.assign(warning("svs-2", refs=("svs-1",)), T0 + timedelta(minutes=15))
+    assert tornado != flood  # two warnings from one source: two cards
+    assert update == again == tornado and not closed_update
+    cancel, closed = threads.assign(
+        warning("can-1", "Cancel", refs=("svs-2",)), T0 + timedelta(minutes=20)
+    )
+    assert (cancel, closed) == (tornado, True)
+    later, _ = threads.assign(warning("svs-3", refs=("tor-1",)), T0 + timedelta(minutes=25))
+    assert later not in (tornado, flood)  # the referenced thread is closed: a new card
+    still, _ = threads.assign(warning("ffw-2", refs=("ffw-1",)), T0 + timedelta(minutes=30))
+    assert still == flood
