@@ -21,6 +21,7 @@ import {
   checkInText,
   clockTime,
   toneOf,
+  weatherWords,
   type Alert,
   type AlertThread,
   type CheckIn,
@@ -118,23 +119,33 @@ export function ThreadCard({
   children?: ReactNode;
 }) {
   const { latest, closed, live, tone } = thread;
+  const campus = useCampus();
+  const weather = weatherWords(thread, campus.timezone); // null unless a weather warning
   // Live: the source's own tone (red only for a live official alert). Closed: calm all-clear.
   // Quiet for 6 h without an all-clear: grey, never claiming it is over.
   const look: Tone = closed ? "normal" : live ? tone : "reconstruction";
   const shown = colors(look, dark);
   const name = tokens.alert[tone].label;
-  const label = closed
-    ? tone === "normal"
-      ? name
-      : `${name} · All clear`
-    : live
-      ? name
-      : `${name} · No update for 6 h`;
+  const label = weather
+    ? closed
+      ? `${weather.title} · ${weather.ended ?? "All clear"}`
+      : live
+        ? weather.title
+        : `${weather.title} · No update for 6 h`
+    : closed
+      ? tone === "normal"
+        ? name
+        : `${name} · All clear`
+      : live
+        ? name
+        : `${name} · No update for 6 h`;
+  // VoiceOver: title, then the end time and the state, then the official words.
+  const spoken = [live ? "Live" : null, label, !closed ? weather?.until : null, latest.text];
   const Icon = ICONS[closed ? "normal" : tone];
   const earlier = thread.alerts.slice(0, -1).reverse();
   return (
     <View
-      accessibilityLabel={`${live ? "Live. " : ""}${label}. ${latest.text}`}
+      accessibilityLabel={spoken.filter(Boolean).join(". ")}
       className="mb-3 overflow-hidden rounded-xl border"
       style={{ borderColor: shown.accent, backgroundColor: shown.soft }}
     >
@@ -164,6 +175,11 @@ export function ThreadCard({
             {clockTime(latest.received_at)}
           </Text>
         </View>
+        {weather && (weather.until || weather.from) && (
+          <Text className="mb-1 text-caption text-muted-foreground dark:text-muted-foreground-dark">
+            {[closed ? null : weather.until, weather.from].filter(Boolean).join(" · ")}
+          </Text>
+        )}
         <Text className="text-section text-foreground dark:text-foreground-dark">{latest.text}</Text>
         <View className="mt-2 flex-row flex-wrap items-center">
           <Text className="text-caption text-muted-foreground dark:text-muted-foreground-dark">

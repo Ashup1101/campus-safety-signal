@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createHmac } from "node:crypto";
-import { activeWindows, allowedTags, BAND_WORDS, bandResultText, okResultText, hmacSha256Hex, reachedHomeOnEventNight, signBand, THREAD_GAP_MS, areaSketch, bandOf, metersBetween, areaStreets, canOpenConsole, checkInText, daysLabel, hasTonight, pointText, threadsOf, tonightMethod } from "./api.ts";
+import { activeWindows, allowedTags, BAND_WORDS, bandResultText, okResultText, hmacSha256Hex, reachedHomeOnEventNight, signBand, THREAD_GAP_MS, areaSketch, bandOf, metersBetween, areaStreets, canOpenConsole, checkInText, daysLabel, hasTonight, pointText, threadsOf, tonightMethod, weatherWords } from "./api.ts";
 
 const NOW = Date.parse("2026-11-01T06:00:00Z");
 const at = (minutesAgo) => new Date(NOW - minutesAgo * 60_000).toISOString();
@@ -204,4 +204,47 @@ test("note tags follow IU: safety tags while live, reopened only after the all-c
   assert.deepEqual(allowedTags(settings, true, false), ["Police on scene"]);
   assert.deepEqual(allowedTags(settings, false, false), ["Police on scene", "Crowd gathering"]);
   assert.deepEqual(allowedTags(settings, false, true), settings.tags);
+});
+
+const wx = (status, extra = {}) => ({
+  id: status,
+  source: "fema_ipaws",
+  kind: "ipaws",
+  status,
+  verification: "official",
+  text: "Made-up warning.",
+  official_at: "2026-04-02T19:05:00+00:00",
+  received_at: `2026-04-02T19:${status === "Extreme" ? "05" : "50"}:00+00:00`,
+  link: null,
+  thread_id: "w",
+  area: [],
+  event: "Tornado Warning",
+  sender_name: "NWS Indianapolis IN",
+  expires_at: "2026-04-02T19:45:00+00:00",
+  ...extra,
+});
+
+test("weather cards say the event, the end time in campus time and who sent it", () => {
+  const [thread] = threadsOf([wx("Extreme")], Date.parse("2026-04-02T19:10:00Z"));
+  assert.deepEqual(weatherWords(thread, "America/Indiana/Indianapolis"), {
+    title: "Tornado Warning",
+    until: "Until 3:45 PM",
+    from: "From NWS Indianapolis IN via FEMA IPAWS",
+    ended: null,
+  });
+  assert.equal(thread.live, true);
+});
+
+test("an expired or cancelled warning closes its card, even after a reload", () => {
+  const expired = threadsOf([wx("Extreme"), wx("Expired")])[0];
+  assert.equal(expired.closed, true);
+  assert.equal(weatherWords(expired, "America/Indiana/Indianapolis").ended, "Expired");
+  const cancelled = threadsOf([wx("Extreme"), wx("Cancel", { event: null })])[0];
+  assert.equal(cancelled.closed, true);
+  assert.equal(weatherWords(cancelled, "America/Indiana/Indianapolis").ended, "Cancelled");
+});
+
+test("other alerts have no weather words", () => {
+  const [thread] = threadsOf([wx("Severe", { event: undefined, kind: "web_page" })]);
+  assert.equal(weatherWords(thread, "UTC"), null);
 });

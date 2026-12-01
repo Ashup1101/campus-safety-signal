@@ -51,7 +51,8 @@ for (const file of FILES) {
   });
 }
 
-test("a live alert is announced as live", () => {
+test("a live alert is announced as live, then its title, end time and words", () => {
   const source = readFileSync(new URL("components/AlertCard.tsx", import.meta.url), "utf8");
-  assert.match(source, /accessibilityLabel=\{`\$\{live \? "Live\. " : ""\}/);
+  assert.match(source, /const spoken = \[live \? "Live" : null, label, !closed \? weather\?\.until : null, latest\.text\]/);
+  assert.match(source, /accessibilityLabel=\{spoken\.filter\(Boolean\)\.join\("\. "\)\}/);
 });
