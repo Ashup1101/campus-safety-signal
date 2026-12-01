@@ -197,6 +197,13 @@ def sources_check(path: Path, fetch_once: str | None, env: Mapping[str, str] = o
     print(f"event nights: {len(nights)} from {config.event_nights.name}")
     hosts = sorted({urlsplit(url).hostname or "" for _, url in config.resources})
     print(f"help links: {len(config.resources)} ({', '.join(hosts)})")
+    if config.contacts:
+        sources = sorted({urlsplit(source).hostname or "" for _, _, source in config.contacts})
+        print(f"phone numbers: {len(config.contacts)} after 911 ({', '.join(sources)})")
+        for label, tel, _ in config.contacts:
+            print(f"  {label} {tel}")
+    else:
+        print("phone numbers: none (the app shows 911 only)")
     if not config.alert_sources:
         print("no alert sources configured (drills and replays are built in)")
     missing_any = False
