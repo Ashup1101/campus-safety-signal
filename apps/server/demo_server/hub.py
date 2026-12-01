@@ -573,10 +573,11 @@ class Hub:
         if self.push is not None:  # closed apps: after the socket, never before it
             key = f"push:{kind}:{incident_id}:{digest}"
             data = {"thread_id": thread_id}
+            muted = self.store.muted("emergency")
             await asyncio.to_thread(
                 self.push.deliver,
                 key,
-                [a for a in recipients if a not in self.store.muted("emergency")],
+                [a for a in recipients if a not in muted],
                 draft.title,
                 draft.body,
                 data,
