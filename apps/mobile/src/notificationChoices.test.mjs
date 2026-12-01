@@ -8,7 +8,7 @@ test("five kinds in order, each with a title and a plain description", () => {
   assert.deepEqual(list.map((c) => c.kind), ["emergency", "weather", "drill", "notes", "briefings"]);
   for (const c of list) assert.ok(c.title.trim() && c.detail.trim(), c.kind);
   assert.match(list[0].detail, /Example State/);
-  assert.match(list.find((c) => c.kind === "notes").detail, /Never sent as a push/);
+  assert.match(list.find((c) => c.kind === "notes").detail, /never sent as a push/);
 });
 
 test("only turning emergency alerts off asks first", () => {

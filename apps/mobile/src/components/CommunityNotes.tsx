@@ -47,7 +47,7 @@ export function CommunityNotes({
   const count = found.notes.length;
   const Chevron = open ? ChevronDown : ChevronRight;
   return (
-    <View className="mt-3 border-t border-border pt-2 dark:border-border-dark">
+    <View className={`mt-3 ${count > 0 ? "border-t border-border pt-2 dark:border-border-dark" : ""}`}>
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
@@ -67,8 +67,8 @@ export function CommunityNotes({
               A note shows only after several students nearby say the same thing.
             </Text>
           )}
-          {found.notes.map((group) => (
-            <View key={group.tag} className="gap-1">
+          {found.notes.map((group, index) => (
+            <View key={group.tag} className={`gap-1 ${index > 0 ? "border-t border-border pt-2 dark:border-border-dark" : ""}`}>
               <View className="flex-row items-center gap-2">
                 <Users size={14} color={muted} />
                 <Text className="text-sm font-medium text-foreground dark:text-foreground-dark">

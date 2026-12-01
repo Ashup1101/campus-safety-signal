@@ -23,7 +23,7 @@ export function choices(institution: string): Choice[] {
     {
       kind: "notes",
       title: "Notes from students nearby",
-      detail: "Shown under the alert pop-up. Never sent as a push.",
+      detail: "Show or hide these notes under the alert pop-up. They are never sent as a push.",
     },
     { kind: "briefings", title: "Briefings", detail: "Short summaries of recent activity, when you signed up for them." },
   ];

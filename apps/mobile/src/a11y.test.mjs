@@ -11,11 +11,11 @@ const FILES = [
   "components/AlertCard.tsx",
   // v19: the alert pop-up, call buttons, What to do and feedback.
   "components/AlertPopup.tsx",
-  "components/EmergencyContacts.tsx",
   "components/WhatToDo.tsx",
-  "components/Feedback.tsx",
   // v20: the shared Button.
   "components/ui/Button.tsx",
+  "screens/Login.tsx",
+  "components/CommunityNotes.tsx",
 ];
 
 function pressables(source) {

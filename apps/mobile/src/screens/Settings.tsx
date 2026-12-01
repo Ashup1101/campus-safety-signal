@@ -13,6 +13,9 @@ import { YourChoices } from "../components/YourChoices";
 import { ZonesEditor } from "../components/ZonesEditor";
 import { WhatToDoButton, WhatToDoSheet } from "../components/WhatToDo";
 import tokens from "../shared/tokens.json";
+import { Card } from "../components/ui/Card";
+import { Button } from "../components/ui/Button";
+import { ui } from "../components/ui";
 
 interface Invite {
   id: number;
@@ -34,13 +37,13 @@ const RELATIONSHIPS = [
 // iOS-style grouped list: the section name sits above its card; the delete section is outlined.
 function Section({ title, children, danger }: { title: string; children: React.ReactNode; danger?: boolean }) {
   return (
-    <View className="mt-6">
-      <Text accessibilityRole="header" className="mb-2 px-1 text-[13px] font-semibold text-muted-foreground dark:text-muted-foreground-dark">
+    <View>
+      <Text accessibilityRole="header" className={`px-1 ${ui.section}`}>
         {title}
       </Text>
-      <View className={`rounded-2xl bg-card p-4 dark:bg-card-dark ${danger ? "border border-primary dark:border-primary-dark" : ""}`}>
+      <Card variant={danger ? "calm" : "default"} className={danger ? "border-primary dark:border-primary-dark" : ""}>
         {children}
-      </View>
+      </Card>
     </View>
   );
 }
@@ -51,9 +54,9 @@ function Choice({ label, onPress, selected }: { label: string; onPress: () => vo
       accessibilityRole="button"
       accessibilityState={{ selected: !!selected }}
       onPress={onPress}
-      className={`min-h-11 flex-1 items-center justify-center rounded-full border px-4 ${selected ? "border-primary" : "border-border dark:border-border-dark"}`}
+      className={`min-h-11 flex-1 items-center justify-center rounded-pill border px-4 ${selected ? "border-primary" : "border-border dark:border-border-dark"}`}
     >
-      <Text className="text-foreground dark:text-foreground-dark">{label}</Text>
+      <Text className="text-label text-foreground dark:text-foreground-dark">{label}</Text>
     </Pressable>
   );
 }
@@ -119,7 +122,7 @@ export function Settings({
         <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onBack} className="min-h-11 min-w-11 items-center justify-center">
           <ArrowLeft size={20} color={muted} />
         </Pressable>
-        <Text className="text-lg font-semibold text-foreground dark:text-foreground-dark">Settings</Text>
+        <Text accessibilityRole="header" className={ui.title}>Settings</Text>
       </View>
       <ScrollView contentContainerClassName="px-4 pb-10">
         {parent ? (
@@ -130,9 +133,9 @@ export function Settings({
               value={email}
               onChangeText={setEmail}
               autoCapitalize="none"
-              className="mb-3 rounded-xl border border-border px-4 py-3 text-foreground dark:border-border-dark dark:text-foreground-dark"
+              className="mb-3 rounded-field border border-border px-4 py-3 text-foreground dark:border-border-dark dark:text-foreground-dark"
             />
-            <Text className="mb-2 text-sm text-muted-foreground dark:text-muted-foreground-dark">I am their</Text>
+            <Text className="mb-2 text-caption text-muted-foreground dark:text-muted-foreground-dark">I am their</Text>
             <View className="mb-2 flex-row gap-2">
               {RELATIONSHIPS.map((r) => (
                 <Choice key={r.value} label={r.label} selected={relationship === r.value} onPress={() => setRelationship(r.value)} />
@@ -145,17 +148,17 @@ export function Settings({
                 placeholder="e.g. Aunt Maria"
                 value={own}
                 onChangeText={setOwn}
-                className="mt-2 rounded-xl border border-border px-4 py-3 text-foreground dark:border-border-dark dark:text-foreground-dark"
+                className="mt-2 rounded-field border border-border px-4 py-3 text-foreground dark:border-border-dark dark:text-foreground-dark"
               />
             )}
-            <Text className="mt-2 text-xs text-muted-foreground dark:text-muted-foreground-dark">
+            <Text className="mt-2 text-caption text-muted-foreground dark:text-muted-foreground-dark">
               Your student sees this name whenever you look at their location.
             </Text>
             <View className="mt-3">
-              <Choice label="Send invite" onPress={invite} />
+              <Button title="Send invite" variant="secondary" full onPress={invite} />
             </View>
             {invites.map((i) => (
-              <Text key={i.id} className="mt-2 text-sm text-muted-foreground dark:text-muted-foreground-dark">
+              <Text key={i.id} className="mt-2 text-caption text-muted-foreground dark:text-muted-foreground-dark">
                 {i.student_email}: {i.status}
               </Text>
             ))}
@@ -165,27 +168,32 @@ export function Settings({
             .filter((i) => i.status === "pending")
             .map((i) => (
               <Section key={i.id} title={`${i.from} wants to link with you`}>
-                <Text className="mb-3 text-sm text-foreground dark:text-foreground-dark">
+                <Text className="mb-3 text-body text-foreground dark:text-foreground-dark">
                   You will see them as "{i.relationship}". They can see your location only when you choose to share,
                   and only while their screen is open. You can unlink anytime.
                 </Text>
                 <View className="flex-row gap-2">
-                  <Choice label="Accept" onPress={() => answer(i.id, "accept")} />
-                  <Choice label="Decline" onPress={() => answer(i.id, "decline")} />
+                  <View className="flex-1">
+                    <Button title="Accept" variant="primary" full onPress={() => answer(i.id, "accept")} />
+                  </View>
+                  <View className="flex-1">
+                    <Button title="Decline" variant="secondary" full onPress={() => answer(i.id, "decline")} />
+                  </View>
                 </View>
               </Section>
             ))
         )}
         <Section title={parent ? "Linked students" : "Linked family"}>
           {links.length === 0 ? (
-            <Text className="text-sm text-muted-foreground dark:text-muted-foreground-dark">Nobody linked.</Text>
+            <Text className="text-body text-muted-foreground dark:text-muted-foreground-dark">Nobody linked.</Text>
           ) : (
-            links.map((l) => (
-              <View key={l.id} className="mt-1 flex-row items-center justify-between">
-                <Text className="text-foreground dark:text-foreground-dark">{l.name}</Text>
-                <Pressable accessibilityRole="button" onPress={() => unlink(l.id)} className="min-h-11 justify-center px-2">
-                  <Text className="underline text-foreground dark:text-foreground-dark">Unlink</Text>
-                </Pressable>
+            links.map((l, i) => (
+              <View
+                key={l.id}
+                className={`min-h-14 flex-row items-center justify-between ${i > 0 ? "border-t border-border dark:border-border-dark" : ""}`}
+              >
+                <Text className="text-body text-foreground dark:text-foreground-dark">{l.name}</Text>
+                <Button title="Unlink" variant="quiet" size="sm" accessibilityLabel={`Unlink ${l.name}`} onPress={() => unlink(l.id)} />
               </View>
             ))
           )}
@@ -226,20 +234,24 @@ export function Settings({
         <Section title="Delete my account" danger>
           {confirming ? (
             <>
-              <Text className="mb-3 text-sm text-foreground dark:text-foreground-dark">
+              <Text className="mb-3 text-body text-foreground dark:text-foreground-dark">
                 This removes your account, your links, invites, watch zones, inbox and sign-in links right away. It
                 cannot be undone.
               </Text>
               <View className="flex-row gap-2">
-                <Choice label="Delete everything" onPress={deleteMe} />
-                <Choice label="Keep my account" onPress={() => setConfirming(false)} />
+                <View className="flex-1">
+                  <Button title="Delete everything" variant="danger" full onPress={deleteMe} />
+                </View>
+                <View className="flex-1">
+                  <Button title="Keep my account" variant="secondary" full onPress={() => setConfirming(false)} />
+                </View>
               </View>
             </>
           ) : (
-            <Choice label="Delete my account" onPress={() => setConfirming(true)} />
+            <Button title="Delete my account" variant="danger" full onPress={() => setConfirming(true)} />
           )}
         </Section>
-        {note && <Text className="mt-3 text-sm text-muted-foreground dark:text-muted-foreground-dark">{note}</Text>}
+        {note && <Text className="mt-3 text-caption text-muted-foreground dark:text-muted-foreground-dark">{note}</Text>}
       </ScrollView>
     </SafeAreaView>
   );
