@@ -68,3 +68,15 @@ def test_feedback_never_keeps_contact_details(client: TestClient, text: str) -> 
     assert response.status_code == 422 and "leave out" in response.json()["detail"]
     console = login(client, "console")
     assert client.get("/api/console/feedback", headers=console).json() == []
+
+
+def test_feedback_is_kept_90_days(client: TestClient) -> None:
+    from datetime import UTC, datetime, timedelta
+
+    store = client.app.state.store  # type: ignore[attr-defined]
+    sam = store.account("student_sam")
+    now = datetime(2026, 12, 1, 12, 0, tzinfo=UTC)
+    assert store.add_feedback(sam, "old note about the map", now - timedelta(days=91))
+    assert store.add_feedback(sam, "recent note about the map", now - timedelta(days=1))
+    assert store.expire_feedback(now, days=90) == 1
+    assert [f["text"] for f in store.feedback()] == ["recent note about the map"]

@@ -278,6 +278,7 @@ class Activity:
 
 log = logging.getLogger(__name__)
 FEEDBACK_PER_DAY = 5
+FEEDBACK_KEEP_DAYS = 90  # privacy inventory (v21): feedback is deleted after 90 days
 NOTIFICATION_KINDS = ("emergency", "weather", "drill", "notes", "briefings")
 CONNECT_WAITS = (1, 2, 4, 8, 15)  # seconds between start-up attempts on Postgres
 DATABASE_UNAVAILABLE = (
@@ -1088,6 +1089,14 @@ class Store:
                 (account.id, account.role, text, now.isoformat()),
             )
         return True
+
+    @_locked
+    def expire_feedback(self, now: datetime, days: int = FEEDBACK_KEEP_DAYS) -> int:
+        """Delete feedback older than the retention window; returns how many rows went."""
+        cutoff = (now - timedelta(days=days)).isoformat()
+        with self._db:
+            cursor = self._db.execute("delete from feedback where created_at < ?", (cutoff,))
+        return int(cursor.rowcount or 0)
 
     @_locked
     def feedback(self, limit: int = 100) -> list[dict[str, str]]:

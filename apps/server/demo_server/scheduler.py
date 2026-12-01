@@ -181,6 +181,9 @@ class Scheduler:
         expired = self.store.expire_notes(datetime.now(UTC), self.notes_expiry_hours)
         if expired:
             log.info("scheduler: %d community notes expired", expired)
+        old = self.store.expire_feedback(datetime.now(UTC))
+        if old:
+            log.info("scheduler: %d feedback entries past 90 days deleted", old)
         return sent
 
     async def run(
