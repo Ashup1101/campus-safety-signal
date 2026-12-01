@@ -88,6 +88,22 @@
   --radius-lg: var(--radius);
   --radius-md: calc(var(--radius) - 4px);
   --radius-xl: calc(var(--radius) + 4px);
+  /* v20 type and radius scale: same values as tokens.json (pytest checks). Spacing uses Tailwind's
+     4 px steps, which match tokens.json "space" (1, 2, 3, 4, 6, 8). */
+  --text-figure: 2.125rem;
+  --text-figure--line-height: 2.375rem;
+  --text-title: 1.5rem;
+  --text-title--line-height: 1.875rem;
+  --text-section: 1.25rem;
+  --text-section--line-height: 1.625rem;
+  --text-body: 1rem;
+  --text-body--line-height: 1.375rem;
+  --text-label: 0.9375rem;
+  --text-label--line-height: 1.25rem;
+  --text-caption: 0.8125rem;
+  --text-caption--line-height: 1.125rem;
+  --radius-card: 1.25rem;
+  --radius-field: 0.875rem;
   --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
