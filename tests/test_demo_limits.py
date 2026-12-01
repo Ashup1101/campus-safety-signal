@@ -77,3 +77,27 @@ def test_missing_map_tiles_answer_404_with_cors(
     response = client.get("/tiles/bloomington.pmtiles", headers={"Origin": "http://localhost:3100"})
     assert response.status_code == 404
     assert response.headers.get("access-control-allow-origin") == "http://localhost:3100"
+
+
+def test_console_counts_recent_server_errors_by_kind_only(client: TestClient) -> None:
+    from datetime import UTC, datetime, timedelta
+
+    from demo_server.errors import ErrorCounts
+
+    counts = ErrorCounts()
+    now = datetime(2026, 12, 1, 12, 0, tzinfo=UTC)
+    counts.record("ValueError", now - timedelta(hours=30))  # outside the 24 h window
+    counts.record("ValueError", now - timedelta(hours=2))
+    counts.record("TimeoutError", now - timedelta(minutes=5))
+    assert counts.recent(now) == [
+        {"kind": "TimeoutError", "count": 1, "last": (now - timedelta(minutes=5)).isoformat()},
+        {"kind": "ValueError", "count": 1, "last": (now - timedelta(hours=2)).isoformat()},
+    ]
+    client.app.state.errors.record("KeyError", datetime.now(UTC))  # type: ignore[attr-defined]
+    console = login(client, "console")
+    body = client.get("/api/console/errors", headers=console).json()
+    assert body["window_hours"] == 24 and body["kinds"][0]["kind"] == "KeyError"
+    assert set(body["kinds"][0]) == {"kind", "count", "last"}  # never text or personal data
+    assert (
+        client.get("/api/console/errors", headers=login(client, "student_sam")).status_code == 403
+    )

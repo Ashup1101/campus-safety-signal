@@ -13,7 +13,16 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Query, WebSocket, WebSocketDisconnect
+from fastapi import (
+    Depends,
+    FastAPI,
+    Header,
+    HTTPException,
+    Query,
+    Request,
+    WebSocket,
+    WebSocketDisconnect,
+)
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
@@ -34,6 +43,7 @@ from demo_server import (
     auth,
     consents,
     console_api,
+    errors,
     hooks,
     limits,
     notes_api,
@@ -238,6 +248,17 @@ def create_app(
     app.state.store, app.state.scheduler_channel = store, channel
     app.state.hooks, app.state.campus, app.state.sources = webhooks, campus_config, configured
     app.state.limiter = limits.Limiter(limits.RULES)
+    app.state.errors = errors.ErrorCounts()
+
+    @app.middleware("http")
+    async def count_errors(request: Request, call_next: Any) -> Any:
+        """Unhandled errors are counted by class name for the console (never the message)."""
+        try:
+            return await call_next(request)
+        except Exception as exc:
+            app.state.errors.record(type(exc).__name__, datetime.now(UTC))
+            raise
+
     if Path(settings.tiles).is_dir():
         app.mount("/tiles", StaticFiles(directory=settings.tiles), name="tiles")
     else:
@@ -332,6 +353,11 @@ def create_app(
 
     Me = Annotated[Account, Depends(current)]
     Console = Annotated[Account, Depends(console)]
+
+    @app.get("/api/console/errors")
+    def console_errors(_: Console) -> dict[str, Any]:
+        return {"window_hours": 24, "kinds": app.state.errors.recent(datetime.now(UTC))}
+
     console_api.register(
         app,
         console,

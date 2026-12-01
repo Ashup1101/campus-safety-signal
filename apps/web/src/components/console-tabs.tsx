@@ -56,6 +56,45 @@ const TABS = [
 ] as const;
 type Tab = (typeof TABS)[number];
 
+interface ErrorKind {
+  kind: string;
+  count: number;
+  last: string;
+}
+
+/** Recent server errors by kind (v21): class name, count and last time only; never text. */
+function ServerErrors({ found }: { found: { window_hours: number; kinds: ErrorKind[] } | null }) {
+  if (!found) return <p className="mt-4 text-caption text-muted-foreground">Loading server errors…</p>;
+  return (
+    <section className="mt-4">
+      <h3 className="text-label font-medium">Server errors (last {found.window_hours} hours)</h3>
+      {found.kinds.length === 0 ? (
+        <p className="text-caption text-muted-foreground">No server errors in the last {found.window_hours} hours.</p>
+      ) : (
+        <table className="numerals mt-1 w-full text-left text-caption">
+          <caption className="sr-only">Server errors by kind</caption>
+          <thead className="text-muted-foreground">
+            <tr>
+              <th scope="col" className="py-1">Kind</th>
+              <th scope="col" className="py-1">Count</th>
+              <th scope="col" className="py-1">Last</th>
+            </tr>
+          </thead>
+          <tbody>
+            {found.kinds.map((k) => (
+              <tr key={k.kind} className="border-t">
+                <td className="py-1">{k.kind}</td>
+                <td className="py-1 tabular-nums">{k.count}</td>
+                <td className="py-1 tabular-nums">{new Date(k.last).toLocaleTimeString()}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </section>
+  );
+}
+
 function useConsole<T>(path: string | null, token: string): T | null {
   const [found, setFound] = useState<T | null>(null);
   useEffect(() => {
@@ -338,6 +377,10 @@ export function ConsoleTabs({
     tab === "Health" ? "/api/console/push" : null,
     token,
   );
+  const serverErrors = useConsole<{ window_hours: number; kinds: ErrorKind[] }>(
+    tab === "Health" ? "/api/console/errors" : null,
+    token,
+  );
   const alertSources = useConsole<AlertSourceRow[]>(
     tab === "Health" ? "/api/console/sources" : null,
     token,
@@ -503,6 +546,7 @@ export function ConsoleTabs({
                 database={database}
                 pushes={pushes}
               />
+              <ServerErrors found={serverErrors} />
             </Panel>
           )}
           {tab === name && name === "Health" && (
