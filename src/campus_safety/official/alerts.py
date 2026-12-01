@@ -8,7 +8,9 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal, Protocol
 
-SourceKind = Literal["web_page", "email", "cap_rss", "webhook", "vendor_api", "drill", "replay"]
+SourceKind = Literal[
+    "web_page", "email", "cap_rss", "webhook", "vendor_api", "ipaws", "drill", "replay"
+]
 Verification = Literal["official", "drill", "reconstruction"]
 Category = Literal["emergency", "weather"]
 AlertKind = Literal["emergency", "weather", "drill"]
