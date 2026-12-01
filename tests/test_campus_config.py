@@ -59,10 +59,48 @@ def test_valid_config_loads_typed(tmp_path: Path) -> None:
 def test_iu_config_describes_rave() -> None:
     config = campus.load()
     assert config.short_name == "IU Bloomington"
-    (rave,) = config.alert_sources
+    rave, weather = config.alert_sources
     assert (rave.name, rave.kind, rave.enabled) == ("iu_rave_feed", "web_page", True)
     assert rave.params == {"url": rave_module.URL, "campus": "IU Bloomington"}
     assert rave.all_clear_words == ("Normal",)
+    assert (weather.name, weather.kind, weather.category) == ("fema_ipaws", "ipaws", "weather")
+    assert weather.params == {
+        "state_fips": ("18",),
+        "county_codes": ("018105",),
+        "interval_seconds": 60.0,
+    }
+    assert weather.all_clear_words == ("Cancel",)
+
+
+IPAWS = {
+    "name": "wx",
+    "kind": "ipaws",
+    "params": {"state_fips": ["18"], "county_codes": ["018105"]},
+}
+
+
+@pytest.mark.parametrize(
+    ("params", "field"),
+    [
+        ({"state_fips": ["18"]}, "params.county_codes: required"),
+        ({"county_codes": ["018105"]}, "params.state_fips: required"),
+        ({"state_fips": [18], "county_codes": ["018105"]}, r"params.state_fips\[0\]"),
+        ({"state_fips": ["18"], "county_codes": ["18105"]}, r"params.county_codes\[0\]"),
+        ({**IPAWS["params"], "event_codes": ["TOR", "CAE"]}, r"event_codes\[1\]: CAE describes"),
+        ({**IPAWS["params"], "event_codes": ["tornado"]}, r"event_codes\[0\]"),
+        ({**IPAWS["params"], "areas": ["Monroe"]}, "params.areas: unknown param"),
+        ({**IPAWS["params"], "interval_seconds": 10}, "interval"),
+    ],
+)
+def test_ipaws_params_are_checked(tmp_path: Path, params: dict[str, Any], field: str) -> None:
+    data = {**VALID, "alert_sources": [{**IPAWS, "params": params}]}
+    with pytest.raises(campus.CampusConfigError, match=field):
+        campus.load(write(tmp_path, data))
+
+
+def test_ipaws_defaults_to_the_weather_category(tmp_path: Path) -> None:
+    (wx,) = campus.load(write(tmp_path, {**VALID, "alert_sources": [IPAWS]})).alert_sources
+    assert (wx.category, wx.all_clear_words) == ("weather", ("Cancel",))
 
 
 @pytest.mark.parametrize(

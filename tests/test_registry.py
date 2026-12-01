@@ -5,7 +5,7 @@ from typing import Any
 
 from fastapi.testclient import TestClient
 
-from campus_safety.official import campus, rave, registry
+from campus_safety.official import campus, ipaws, rave, registry
 from campus_safety.official.feeds import FeedSource
 from campus_safety.official.webhook import WebhookSource
 from demo_server.app import create_app
@@ -38,8 +38,10 @@ def test_iu_config_builds_the_same_sources_as_before() -> None:
     iu = campus.load()
     assert registry.build(iu, live=False).running == []  # tests and --no-live-feed: none
     built = registry.build(iu, live=True)
-    (watcher,) = built.running
+    watcher, weather = built.running
     assert isinstance(watcher, rave.RaveFeedSource) and built.watcher is watcher
+    assert isinstance(weather, ipaws.IpawsSource) and weather.url == ipaws.FEED_URL
+    assert (weather.category, weather.kind) == ("weather", "ipaws")
     assert (watcher.name, watcher.url, watcher.campus) == (rave.SOURCE, rave.URL, rave.BLOOMINGTON)
     assert watcher.interval() in (rave.INTERVAL_SECONDS, rave.HIGH_ALERT_INTERVAL_SECONDS)
     assert built.webhooks == {}

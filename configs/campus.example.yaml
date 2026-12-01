@@ -51,6 +51,16 @@ alert_sources:
       folder: INBOX
       allowed_senders: [notify@alerts.example.edu]
       trusted_results_host: mx.example.edu
+  # Public weather warnings in IPAWS's Atom index + CAP layout. This made-up URL is for fixtures:
+  # a real campus leaves url out (FEMA's public feed) and lists its state and county codes.
+  - name: esu_weather
+    kind: ipaws
+    test_only: true
+    params:
+      url: https://alerts.example.edu/ipaws/feed
+      state_fips: ["99"]
+      county_codes: ["099001"]
+      event_codes: [TOR, SVR, FFW]
   # A vendor's JSON alert list, read through a field mapping (no claim of any vendor's real API).
   - name: esu_vendor
     kind: vendor_api

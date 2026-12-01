@@ -258,7 +258,7 @@ export interface QueuedNote {
 /** One configured official alert source (GET /api/console/sources). */
 export interface AlertSourceRow {
   name: string;
-  kind: "web_page" | "cap_rss" | "webhook" | "email" | "vendor_api";
+  kind: "web_page" | "cap_rss" | "webhook" | "email" | "vendor_api" | "ipaws";
   enabled: boolean;
   test_only: boolean;
   state: "on" | "off" | "missing_secret";
@@ -276,6 +276,7 @@ const SOURCE_KINDS: Record<AlertSourceRow["kind"], string> = {
   webhook: "Webhook",
   email: "Email inbox",
   vendor_api: "Vendor API",
+  ipaws: "FEMA weather warnings",
 };
 
 const SOURCE_ERRORS: Record<string, string> = {
