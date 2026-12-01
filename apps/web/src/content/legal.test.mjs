@@ -14,3 +14,12 @@ test("the privacy draft covers data held, retention, deletion, consent and conta
   const headings = PRIVACY.sections.map((s) => s.heading.toLowerCase()).join(" | ");
   for (const topic of ["hold", "keep", "deleting", "consent", "contact"]) assert.match(headings, new RegExp(topic));
 });
+
+test("the drafts cover the v19 features: notification choices, feedback and the alert screen", () => {
+  const privacy = PRIVACY.sections.flatMap((s) => s.paragraphs).join(" ");
+  const terms = TERMS.sections.flatMap((s) => s.paragraphs).join(" ");
+  assert.match(privacy, /notification choices/);
+  assert.match(privacy, /Feedback is deleted after 90 days/);
+  assert.match(terms, /full screen/);
+  assert.ok(TERMS.sections.some((s) => s.heading === "Feedback"));
+});
