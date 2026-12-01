@@ -114,6 +114,7 @@ def test_weather_fields_come_out_of_a_cap_warning() -> None:
     assert item.references == ()
     assert item.headline == "Made-up Tornado Warning until 3:45 PM EDT"
     assert item.polygons == (((39.10, -86.60), (39.22, -86.40), (39.05, -86.38), (39.10, -86.60)),)
+    assert item.geocodes == ("018105",)
     update = cap.parse((fixtures / "cap_tornado_update.xml").read_bytes())
     assert update is not None
     assert update.references == ("urn:oid:2.49.0.1.840.0.made-up-tornado-1",)

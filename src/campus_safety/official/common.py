@@ -152,6 +152,7 @@ class Item:
     sender_name: str | None = None  # "NWS Indianapolis IN"
     headline: str | None = None
     polygons: tuple[tuple[tuple[float, float], ...], ...] = ()  # (lat, lon) rings
+    geocodes: tuple[str, ...] = ()  # SAME county codes, "018105"
 
 
 def to_alert(
