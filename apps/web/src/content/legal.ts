@@ -13,7 +13,7 @@ export const DRAFT_BANNER = "Draft: needs legal review. Not in effect; for the l
 export const PRIVACY: LegalDoc = {
   title: "Privacy policy (draft)",
   version: "2026-11-draft-1",
-  updated: "2026-11-26",
+  updated: "2026-12-01",
   sections: [
     {
       heading: "What this service is",
@@ -27,6 +27,8 @@ export const PRIVACY: LegalDoc = {
         "Your account: email address, display name and role (student or parent), and who you are linked with and the relationship you chose.",
         "Your choices: which features you agreed to (with the policy version and time), your watch zones, and your subscription settings.",
         "Survey answers as numbers only, and counts of how alerts reached your devices.",
+        "Your notification choices: which kinds of alerts reach your phone as a push. Turning a kind off never hides an alert inside the app.",
+        "Feedback you send from Settings: its text, your role and the time. Never your location or device details, and feedback cannot contain contact details.",
       ],
     },
     {
@@ -46,14 +48,14 @@ export const PRIVACY: LegalDoc = {
     {
       heading: "How long we keep things",
       paragraphs: [
-        "Community notes are deleted 24 hours after the incident closes. Sign-in links expire after 15 minutes.",
+        "Community notes are deleted 24 hours after the incident closes. Feedback is deleted after 90 days. Sign-in links expire after 15 minutes.",
         "Everything else stays until you delete your account.",
       ],
     },
     {
       heading: "Deleting your data",
       paragraphs: [
-        "Delete my account (Settings) removes your account, links, invites, zones, inbox, consents, subscriptions, notes and survey answers right away. Deleted records are overwritten in the database.",
+        "Delete my account (Settings) removes your account, links, invites, zones, inbox, consents, subscriptions, notes, notification choices, feedback and survey answers right away. Deleted records are overwritten in the database.",
       ],
     },
     {
@@ -66,7 +68,7 @@ export const PRIVACY: LegalDoc = {
 export const TERMS: LegalDoc = {
   title: "Terms of use (draft)",
   version: "2026-11-draft-1",
-  updated: "2026-11-26",
+  updated: "2026-12-01",
   sections: [
     {
       heading: "Not an emergency service",
@@ -84,6 +86,17 @@ export const TERMS: LegalDoc = {
         "Notes are unverified. Do not post names, descriptions of people, contact details, links or requests for money. Do not stay in an unsafe place to post.",
         "Notes can be hidden by reports or moderators, and IU can switch them off.",
       ],
+    },
+    {
+      heading: "Alerts on your screen",
+      paragraphs: [
+        "When an official alert is live the app shows it full screen with IU's words unchanged, the area it names, call buttons and steps for what to do. The steps are general guidance with their sources, not instructions from IU.",
+        "You choose which kinds of alerts reach your phone as a push; the alert still shows in the app.",
+      ],
+    },
+    {
+      heading: "Feedback",
+      paragraphs: ["Feedback is read by the pilot team without your name. Do not include names, phone numbers, emails or links."],
     },
     {
       heading: "Activity levels and forecasts",
