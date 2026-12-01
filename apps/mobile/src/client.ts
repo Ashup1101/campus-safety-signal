@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { OFFLINE_AFTER_MS, connectionState, reconnectDelay } from "./connection";
 import { IU, withDefaults, type Campus } from "./shared/campus";
 import type { Account, ClientMessage, ServerMessage } from "./shared/api";
 
@@ -98,6 +99,14 @@ export function useSocket(token: string, onMessage: (message: ServerMessage, sen
   const handler = useRef(onMessage);
   const socket = useRef<WebSocket | null>(null);
   const [connected, setConnected] = useState(false);
+  // Reconnecting for the first 3 s after a drop, then Offline (connection.ts); retries back off.
+  const [lostAt, setLostAt] = useState<number | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (lostAt === null) return;
+    const timer = setTimeout(() => setNow(Date.now()), OFFLINE_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [lostAt]);
   const send = useCallback<Send>((message) => {
     if (socket.current?.readyState === WebSocket.OPEN) socket.current.send(JSON.stringify(message));
   }, []);
@@ -107,14 +116,20 @@ export function useSocket(token: string, onMessage: (message: ServerMessage, sen
   useEffect(() => {
     let closed = false;
     let retry: ReturnType<typeof setTimeout> | undefined;
+    let attempt = 0;
     const open = () => {
       const ws = new WebSocket(`${SERVER.replace(/^http/, "ws")}/ws?token=${encodeURIComponent(token)}`);
       socket.current = ws;
-      ws.onopen = () => setConnected(true);
+      ws.onopen = () => {
+        attempt = 0;
+        setConnected(true);
+        setLostAt(null);
+      };
       ws.onmessage = (event) => handler.current(JSON.parse(String(event.data)) as ServerMessage, send);
       ws.onclose = () => {
         setConnected(false);
-        if (!closed) retry = setTimeout(open, 1500);
+        setLostAt((at) => at ?? Date.now());
+        if (!closed) retry = setTimeout(open, reconnectDelay(attempt++));
       };
     };
     open();
@@ -124,5 +139,6 @@ export function useSocket(token: string, onMessage: (message: ServerMessage, sen
       socket.current?.close();
     };
   }, [token, send]);
-  return { send, connected };
+  const status = connectionState({ connected, lostAt, now });
+  return { send, connected, status };
 }
