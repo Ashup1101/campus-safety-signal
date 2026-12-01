@@ -51,6 +51,7 @@ import {
   type TimeWindow,
 } from "../shared/api";
 import tokens from "../shared/tokens.json";
+import { Card } from "../components/ui/Card";
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -450,7 +451,7 @@ export function StudentHome({
         )}
         <AreaCheck token={session.token} window={window} />
         <Inbox messages={mail} muted={muted} />
-        <View className={ui.card}>
+        <Card dark={dark} className="mt-3">
           <Text className="font-semibold text-foreground dark:text-foreground-dark">Location sharing</Text>
           <Text className="mb-3 mt-1 text-sm text-muted-foreground dark:text-muted-foreground-dark">
             {sharing === "on"
@@ -485,7 +486,7 @@ export function StudentHome({
               </>
             )}
           </View>
-        </View>
+        </Card>
         <BackgroundSession
           token={token}
           features={segments?.features ?? []}

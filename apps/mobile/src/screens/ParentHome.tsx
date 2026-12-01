@@ -30,6 +30,7 @@ import {
 } from "../shared/api";
 import { ui } from "../components/ui";
 import tokens from "../shared/tokens.json";
+import { Card } from "../components/ui/Card";
 
 const CHIPS: Record<TimeWindow, string> = { late_night: "Late nights", event_night: "Event nights", tonight: "Tonight" };
 
@@ -221,7 +222,7 @@ export function ParentHome({
           </Text>
         ) : (
           students.map((s) => (
-            <View key={s.id} className={ui.card}>
+            <Card key={s.id} dark={dark} className="mt-3">
               <View className="flex-row items-center gap-2">
                 <HeartHandshake size={18} color={muted} />
                 <Text className="font-semibold text-foreground dark:text-foreground-dark">{s.name}</Text>
@@ -240,7 +241,7 @@ export function ParentHome({
                 onCheckIn={() => ask(s.id, "check-in")}
                 onAreYouOk={() => ask(s.id, "are-you-ok")}
               />
-            </View>
+            </Card>
           ))
         )}
         <View className="h-80 overflow-hidden rounded-xl">
