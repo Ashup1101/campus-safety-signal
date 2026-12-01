@@ -3,13 +3,14 @@ signature is the credential). Responses carry a status word only, never alert te
 
 from collections.abc import Mapping
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 
 from campus_safety.official import webhook
+from demo_server import limits
 
 
 def register(app: FastAPI, sources: Mapping[str, webhook.WebhookSource]) -> None:
-    @app.post("/api/hooks/{source}", status_code=202)
+    @app.post("/api/hooks/{source}", status_code=202, dependencies=[Depends(limits.by_ip("hooks"))])
     async def receive(source: str, request: Request) -> dict[str, str]:
         hook = sources.get(source)
         if hook is None:  # unknown or disabled: disabled sources are never registered

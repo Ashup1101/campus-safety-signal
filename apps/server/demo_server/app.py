@@ -32,6 +32,7 @@ from demo_server import (
     consents,
     console_api,
     hooks,
+    limits,
     notes_api,
     points,
     push,
@@ -232,6 +233,7 @@ def create_app(
     app.state.hub, app.state.drills, app.state.replays = hub, drills, replays
     app.state.store, app.state.scheduler_channel = store, channel
     app.state.hooks, app.state.campus, app.state.sources = webhooks, campus_config, configured
+    app.state.limiter = limits.Limiter(limits.RULES)
     app.mount("/tiles", StaticFiles(directory=settings.tiles, check_dir=False), name="tiles")
 
     supabase = settings.auth_mode == "supabase"
@@ -385,7 +387,11 @@ def create_app(
         send_link(account)
         return {"status": "sent"}
 
-    @app.post("/api/signin", status_code=202, dependencies=[Depends(demo_only)])
+    @app.post(
+        "/api/signin",
+        status_code=202,
+        dependencies=[Depends(demo_only), Depends(limits.by_ip("signin"))],
+    )
     def signin(body: Signin) -> dict[str, str]:
         # The same answer whether or not the address has an account (no account lookup by email).
         account = store.account_by_email(body.email)
@@ -439,8 +445,9 @@ def create_app(
         store.set_auth_user(account.id, session.user_id)
         return {"id": account.id, "role": account.role, "name": account.display_name}
 
-    @app.post("/api/invites", status_code=201)
+    @app.post("/api/invites", status_code=201, dependencies=[Depends(limits.by_ip("invites"))])
     def invite(body: Invite, me: Me) -> dict[str, object]:
+        app.state.limiter.check("invites:account", me.id)
         if me.role != "parent":
             raise HTTPException(403, "only parents send invites")
         email = body.student_email.strip().lower()
@@ -630,7 +637,7 @@ def create_app(
             return {"enabled": False, **schedule}
         return {"enabled": True, **watcher.health.as_dict(), **schedule}
 
-    @app.post("/api/feedback", status_code=201)
+    @app.post("/api/feedback", status_code=201, dependencies=[Depends(limits.by_ip("feedback"))])
     def send_feedback(body: FeedbackBody, me: Me) -> dict[str, str]:
         text = body.text.strip()
         if not text:

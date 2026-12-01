@@ -15,7 +15,7 @@ from campus_safety.geo.place import distance_to_lines
 from campus_safety.notes import filter as text_filter
 from campus_safety.notes import rules
 from campus_safety.notes.config import NotesConfig
-from demo_server import consents
+from demo_server import consents, limits
 from demo_server.area import area_for
 from demo_server.store import Account, Store
 from demo_server.threads import THREAD_GAP
@@ -111,8 +111,13 @@ def register(
         log.info("note saved as %s", state)
         return {"id": note_id, "state": state}
 
-    @app.post("/api/threads/{thread_id}/note", status_code=201)
+    @app.post(
+        "/api/threads/{thread_id}/note",
+        status_code=201,
+        dependencies=[Depends(limits.by_ip("notes"))],
+    )
     async def post_note(thread_id: str, body: NoteBody, student: Me) -> dict[str, Any]:
+        app.state.limiter.check("notes:account", student.id)
         # The filter may load Presidio: never on the event loop that relays alerts.
         saved = await run_in_threadpool(save, thread_id, body, student)
         await changed(thread_id)
