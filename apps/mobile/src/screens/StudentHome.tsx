@@ -52,6 +52,7 @@ import {
 } from "../shared/api";
 import tokens from "../shared/tokens.json";
 import { Card } from "../components/ui/Card";
+import { splitThreads } from "../homeOrder";
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -350,6 +351,7 @@ export function StudentHome({
     picked ?? (clock?.windows.includes("event_night") ? "event_night" : (clock?.windows[0] ?? "late_night"));
   const windowLabel = window === "tonight" ? "Tonight" : window === "late_night" ? "Late nights" : "Event nights";
   const threads = threadsOf(alerts, now);
+  const { live, past } = splitThreads(threads);
   const popupThread = threads.find((t) => t.id === popupId) ?? null;
   const tonight = tonightOf(segments, window, threads, now);
   const primary = brandColor(campus.theme, dark);
@@ -404,8 +406,32 @@ export function StudentHome({
         )}
       </AlertPopup>
       <ScrollView contentContainerClassName="px-4 pb-10">
+        {live.length > 0 && (
+          <>
+            <Text accessibilityRole="header" className={ui.section}>
+              Live now
+            </Text>
+            {live.map((thread) => (
+                <ThreadCard key={thread.id} thread={thread} dark={dark} features={segments?.features}>
+                  {thread.live && (
+                    <CheckInControls
+                      current={checkIns.find((c) => c.thread_id === thread.id) ?? null}
+                      dark={dark}
+                      onSend={(state, place) => send({ type: "check_in", thread_id: thread.id, state, place })}
+                    />
+                  )}
+                  <CommunityNotes
+                    token={token}
+                    threadId={thread.id}
+                    version={(notesVersion[thread.id] ?? 0) + (notesVersion["*"] ?? 0)}
+                    muted={dark ? "#c9bba9" : "#5c4f4a"}
+                    student={{ live: thread.live, closed: thread.closed }}
+                  />
+                </ThreadCard>
+            ))}
+          </>
+        )}
         <CheckingInBadge viewers={viewers} dark={dark} onPause={() => changeSharing("paused")} />
-        <Survey token={token} />
         {asking && <ConsentSheet kind={asking.kind} onChoose={choose} />}
         {okRequest && (
           <AreYouOk
@@ -416,6 +442,9 @@ export function StudentHome({
             }}
           />
         )}
+        <Text accessibilityRole="header" className={ui.section}>
+          Around campus
+        </Text>
         <Scoreboard tonight={tonight} windowLabel={windowLabel} dark={dark} />
         <View className="mt-3 h-80 overflow-hidden rounded-xl">
           <ActivityMap segments={segments} window={window} dark={dark} onSelect={setSelected} points={points} />
@@ -450,7 +479,9 @@ export function StudentHome({
           </Pressable>
         )}
         <AreaCheck token={session.token} window={window} />
-        <Inbox messages={mail} muted={muted} />
+        <Text accessibilityRole="header" className={ui.section}>
+          You and your family
+        </Text>
         <Card dark={dark} className="mt-3">
           <Text className="font-semibold text-foreground dark:text-foreground-dark">Location sharing</Text>
           <Text className="mb-3 mt-1 text-sm text-muted-foreground dark:text-muted-foreground-dark">
@@ -499,15 +530,16 @@ export function StudentHome({
         <EmergencyContacts dark={dark} />
         <WhatToDoButton dark={dark} onPress={() => setGuide(true)} />
         <WhatToDoSheet visible={guide} dark={dark} onClose={() => setGuide(false)} />
+        <Inbox messages={mail} muted={muted} />
         <Text accessibilityRole="header" className={ui.section}>
-          Alerts
+          Earlier alerts
         </Text>
-        {alerts.length === 0 ? (
+        {past.length === 0 ? (
           <Text className="text-sm text-muted-foreground dark:text-muted-foreground-dark">
-            No alerts. Official {campus.institution} alerts appear here the moment they are sent.
+            {live.length > 0 ? "No earlier alerts." : `No alerts. Official ${campus.institution} alerts appear here the moment they are sent.`}
           </Text>
         ) : (
-          threads.map((thread) => (
+          past.map((thread) => (
             <ThreadCard key={thread.id} thread={thread} dark={dark} features={segments?.features}>
               {thread.live && (
                 <CheckInControls
@@ -526,9 +558,7 @@ export function StudentHome({
             </ThreadCard>
           ))
         )}
-        <Text className="mt-6 text-center text-xs text-muted-foreground dark:text-muted-foreground-dark">
-          Not an official {campus.institution} service. Built from public data.
-        </Text>
+        <Survey token={token} />
       </ScrollView>
     </SafeAreaView>
   );
