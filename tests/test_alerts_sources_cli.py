@@ -23,6 +23,9 @@ alert_sources:
     kind: webhook
     test_only: true
     params: {{secret_env: {HOOK_VAR}}}
+  - name: esu_weather
+    kind: ipaws
+    params: {{state_fips: ["18"], county_codes: ["018105"]}}
 """
 
 
@@ -104,3 +107,22 @@ def test_check_lists_the_campus_phone_numbers(capsys: pytest.CaptureFixture[str]
     out = capsys.readouterr().out
     assert "phone numbers: 3 after 911 (protect.iu.edu)" in out
     assert "IUPD 812-855-4111" in out
+
+
+def test_fetch_once_counts_the_weather_index_without_fetching_warnings(
+    config: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    body = (FIXTURES / "ipaws" / "index.xml").read_bytes()
+    asked: list[str] = []
+
+    def get(url: str, **_: object) -> fetch.Page:
+        asked.append(url)
+        return fetch.Page(url, body, datetime.now(UTC))
+
+    monkeypatch.setattr(fetch, "polite_get", get)
+    monkeypatch.setenv(HOOK_VAR, "made-up")
+    args = ["sources", "check", "--config", str(config), "--fetch-once", "esu_weather"]
+    assert cli.main(args) == 0
+    out = capsys.readouterr().out
+    assert "esu_weather: index lists 2 warnings for this campus; nothing was sent" in out
+    assert len(asked) == 1  # the index only: no warning was fetched

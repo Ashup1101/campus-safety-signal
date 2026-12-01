@@ -16,6 +16,7 @@ import yaml
 
 from campus_safety import events
 from campus_safety.official.look import LookError, MapArea, Theme, parse_map, parse_theme
+from campus_safety.official.weather import REFUSED_CODES
 
 ROOT = Path(__file__).resolve().parents[3]
 CONFIG = ROOT / "configs" / "campus.yaml"
@@ -33,9 +34,14 @@ IU_RESOURCES = (
     ),
     ("IU's live alert page", "https://emergency.iu.edu/rave/index.html"),
 )
-ConfiguredKind = Literal["web_page", "cap_rss", "email", "webhook", "vendor_api"]
+ConfiguredKind = Literal["web_page", "cap_rss", "email", "webhook", "vendor_api", "ipaws"]
 MIN_INTERVAL_SECONDS = 30.0
-DEFAULT_ALL_CLEAR: dict[str, tuple[str, ...]] = {"web_page": ("Normal",), "cap_rss": ("Cancel",)}
+DEFAULT_ALL_CLEAR: dict[str, tuple[str, ...]] = {
+    "web_page": ("Normal",),
+    "cap_rss": ("Cancel",),
+    "ipaws": ("Cancel",),
+}
+DEFAULT_CATEGORY = {"ipaws": "weather"}
 MAPPING_FIELDS = ("items", "id", "text", "sent_at", "sent_at_format", "status")
 MAPPING_REQUIRED = ("id", "text", "sent_at")
 _ENV_NAME = re.compile(r"^[A-Z][A-Z0-9_]{0,63}$")
@@ -126,6 +132,32 @@ def _filter(field: str, value: object) -> dict[str, object]:
     return {"field": _text(f"{field}.field", value["field"]), "value": value["value"]}
 
 
+def _state_fips(field: str, value: object) -> tuple[str, ...]:
+    codes = _texts(field, value)
+    for i, code in enumerate(codes):
+        if not re.fullmatch(r"\d{2}", code):
+            raise CampusConfigError(f"{field}[{i}]: a 2-digit state FIPS code in quotes, like '18'")
+    return codes
+
+
+def _county_codes(field: str, value: object) -> tuple[str, ...]:
+    codes = _texts(field, value)
+    for i, code in enumerate(codes):
+        if not re.fullmatch(r"\d{6}", code):
+            raise CampusConfigError(f"{field}[{i}]: a 6-digit SAME code in quotes, like '018105'")
+    return codes
+
+
+def _event_codes(field: str, value: object) -> tuple[str, ...]:
+    codes = tuple(c.upper() for c in _texts(field, value))
+    for i, code in enumerate(codes):
+        if not re.fullmatch(r"[A-Z]{3}", code):
+            raise CampusConfigError(f"{field}[{i}]: a 3-letter SAME event code, like TOR")
+        if code in REFUSED_CODES:
+            raise CampusConfigError(f"{field}[{i}]: {code} describes people and is never relayed")
+    return codes
+
+
 # kind: ((required params), (optional params)), each (name, check)
 _PARAMS: dict[str, tuple[tuple[tuple[str, Check], ...], tuple[tuple[str, Check], ...]]] = {
     "web_page": ((("url", _url), ("campus", _text)), (("interval_seconds", _interval),)),
@@ -148,6 +180,10 @@ _PARAMS: dict[str, tuple[tuple[tuple[str, Check], ...], tuple[tuple[str, Check],
             ("trusted_results_host", _text),
         ),
         (("port", _port), ("folder", _text), ("interval_seconds", _interval)),
+    ),
+    "ipaws": (
+        (("state_fips", _state_fips), ("county_codes", _county_codes)),
+        (("url", _url), ("event_codes", _event_codes), ("interval_seconds", _interval)),
     ),
     "vendor_api": (
         (("url", _url), ("mapping", _mapping)),
@@ -280,14 +316,14 @@ def _source(index: int, raw: object, seen: set[str]) -> SourceConfig:
         enabled=_flag(f"{at}.enabled", raw.get("enabled"), True),
         test_only=_flag(f"{at}.test_only", raw.get("test_only"), False),
         all_clear_words=clear,
-        category=_category(at, raw.get("category")),
+        category=_category(at, raw.get("category"), DEFAULT_CATEGORY.get(kind, "emergency")),
         params=_params(f"{at}.params", kind, raw.get("params")),
     )
 
 
-def _category(at: str, value: object) -> str:
+def _category(at: str, value: object, default: str = "emergency") -> str:
     if value is None:
-        return "emergency"
+        return default
     if value not in CATEGORIES:
         raise CampusConfigError(f"{at}.category: must be one of {', '.join(CATEGORIES)}")
     return str(value)

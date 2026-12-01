@@ -114,6 +114,11 @@ class IpawsSource(PollingSource):
         self._done: set[str] | None = None  # index ids handled; None until the baseline
         self.counts: Counter[str] = Counter()  # skips by reason, for the console
 
+    @property
+    def kept(self) -> tuple[Entry, ...]:
+        """Index entries for this campus in the last index read (for `sources check`)."""
+        return tuple(self._kept)
+
     def _bronze(self, page: fetch.Page) -> None:
         if self._lake is not None:
             bronze.write(

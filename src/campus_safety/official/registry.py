@@ -17,6 +17,7 @@ from campus_safety.official.campus import CampusConfig, SourceConfig
 from campus_safety.official.common import Health
 from campus_safety.official.email_source import EmailSource
 from campus_safety.official.feeds import FeedSource
+from campus_safety.official.ipaws import FEED_URL, IpawsSource
 from campus_safety.official.rave import RaveFeedSource
 from campus_safety.official.vendor import VendorSource
 from campus_safety.official.webhook import WebhookSource
@@ -75,6 +76,18 @@ def _poller(
     if config.kind == "cap_rss":
         rules = {k: p[k] for k in ("language", "areas", "categories") if k in p}
         return FeedSource(config.name, p["url"], lake=lake, **rules, **common)
+    if config.kind == "ipaws":
+        codes = {"event_codes": p["event_codes"]} if "event_codes" in p else {}
+        return IpawsSource(
+            config.name,
+            p.get("url", FEED_URL),
+            state_fips=p["state_fips"],
+            county_codes=p["county_codes"],
+            service_area=campus.map.service_area,
+            lake=lake,
+            **codes,
+            **common,
+        )
     if config.kind == "email":
         keys = ("host", "username", "password_env", "allowed_senders", "trusted_results_host")
         mailbox = {k: p[k] for k in (*keys, "port", "folder") if k in p}

@@ -23,6 +23,7 @@ from campus_safety.alerts.rules import Incident, decide
 from campus_safety.lake.storage import LakeConfigError, open_lake
 from campus_safety.official import campus, look, registry
 from campus_safety.official.common import error_kind
+from campus_safety.official.ipaws import IpawsSource
 
 log = logging.getLogger("alerts")
 WAREHOUSE = Path("data", "warehouse", "warehouse.duckdb")
@@ -243,6 +244,10 @@ async def _fetch_once(config: campus.CampusConfig, name: str, env: Mapping[str, 
         return 0
     health = entry.health
     issue = f", last error {health.last_error}" if health and health.last_error else ""
+    if isinstance(entry.source, IpawsSource):  # the first read is the baseline: count the index
+        listed = len(entry.source.kept)
+        print(f"{name}: index lists {listed} warnings for this campus{issue}; nothing was sent")
+        return 0
     print(f"{name}: read {len(items)} alerts{issue}; nothing was sent")
     return 0
 
