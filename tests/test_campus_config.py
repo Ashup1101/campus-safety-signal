@@ -72,11 +72,8 @@ def test_iu_config_describes_rave() -> None:
     assert weather.all_clear_words == ("Cancel",)
 
 
-IPAWS = {
-    "name": "wx",
-    "kind": "ipaws",
-    "params": {"state_fips": ["18"], "county_codes": ["018105"]},
-}
+IPAWS_PARAMS: dict[str, Any] = {"state_fips": ["18"], "county_codes": ["018105"]}
+IPAWS: dict[str, Any] = {"name": "wx", "kind": "ipaws", "params": IPAWS_PARAMS}
 
 
 @pytest.mark.parametrize(
@@ -86,10 +83,10 @@ IPAWS = {
         ({"county_codes": ["018105"]}, "params.state_fips: required"),
         ({"state_fips": [18], "county_codes": ["018105"]}, r"params.state_fips\[0\]"),
         ({"state_fips": ["18"], "county_codes": ["18105"]}, r"params.county_codes\[0\]"),
-        ({**IPAWS["params"], "event_codes": ["TOR", "CAE"]}, r"event_codes\[1\]: CAE describes"),
-        ({**IPAWS["params"], "event_codes": ["tornado"]}, r"event_codes\[0\]"),
-        ({**IPAWS["params"], "areas": ["Monroe"]}, "params.areas: unknown param"),
-        ({**IPAWS["params"], "interval_seconds": 10}, "interval"),
+        ({**IPAWS_PARAMS, "event_codes": ["TOR", "CAE"]}, r"event_codes\[1\]: CAE describes"),
+        ({**IPAWS_PARAMS, "event_codes": ["tornado"]}, r"event_codes\[0\]"),
+        ({**IPAWS_PARAMS, "areas": ["Monroe"]}, "params.areas: unknown param"),
+        ({**IPAWS_PARAMS, "interval_seconds": 10}, "interval"),
     ],
 )
 def test_ipaws_params_are_checked(tmp_path: Path, params: dict[str, Any], field: str) -> None:
