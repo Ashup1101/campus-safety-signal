@@ -6,6 +6,7 @@ import { vars } from "nativewind";
 import { Pressable, Text, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { onNewToken, signOut } from "./src/auth";
+import { shownAlerts } from "./src/components/AlertPopup";
 import { onAreYouOkAnswer, registerAreYouOk } from "./src/notifications";
 import { turnOffPush } from "./src/push";
 import { themeVars } from "./src/campus";
@@ -60,6 +61,7 @@ export default function App() {
     // Signing out stops alerts to this phone for this account (the consent itself stays).
     if (session) void turnOffPush(session.token, false);
     void forgetSession();
+    shownAlerts.clear(); // the next person to sign in sees a live alert's pop-up too
     setSession(null);
     void signOut();
   };
