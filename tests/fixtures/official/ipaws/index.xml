@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title type="text">Made-up IPAWS index for tests</title>
+  <updated>2026-04-02T19:21:00Z</updated>
+  <id>https://apps.fema.gov/IPAWSOPEN_EAS_SERVICE/rest/feed</id>
+  <entry>
+    <title type="text">Made-up Tornado Warning</title>
+    <link href="https://apps.fema.gov/IPAWSOPEN_EAS_SERVICE/rest/eas/made-up-tornado-1"/>
+    <id>urn:oid:2.49.0.1.840.0.made-up-tornado-1</id>
+    <updated>2026-04-02T19:05:00Z</updated>
+    <category term="18" label="statefips"/>
+    <category term="TOR" label="event"/>
+  </entry>
+  <entry>
+    <title type="text">Made-up warning elsewhere</title>
+    <link href="https://apps.fema.gov/IPAWSOPEN_EAS_SERVICE/rest/eas/made-up-elsewhere"/>
+    <id>urn:oid:2.49.0.1.840.0.made-up-elsewhere</id>
+    <updated>2026-04-02T19:06:00Z</updated>
+    <category term="20" label="statefips"/>
+    <category term="TOR" label="event"/>
+  </entry>
+  <entry>
+    <title type="text">Made-up weekly test</title>
+    <link href="https://apps.fema.gov/IPAWSOPEN_EAS_SERVICE/rest/eas/made-up-test"/>
+    <id>urn:oid:2.49.0.1.840.0.made-up-test</id>
+    <updated>2026-04-02T19:07:00Z</updated>
+    <category term="18" label="statefips"/>
+    <category term="RWT" label="event"/>
+  </entry>
+  <entry>
+    <title type="text">Made-up people alert</title>
+    <link href="https://apps.fema.gov/IPAWSOPEN_EAS_SERVICE/rest/eas/made-up-people"/>
+    <id>urn:oid:2.49.0.1.840.0.made-up-people</id>
+    <updated>2026-04-02T19:08:00Z</updated>
+    <category term="18" label="statefips"/>
+    <category term="CAE" label="event"/>
+  </entry>
+  <entry>
+    <title type="text">Made-up statement</title>
+    <link href="https://apps.fema.gov/IPAWSOPEN_EAS_SERVICE/rest/eas/made-up-tornado-2"/>
+    <id>urn:oid:2.49.0.1.840.0.made-up-tornado-2</id>
+    <updated>2026-04-02T19:20:00Z</updated>
+    <category term="18" label="statefips"/>
+    <category term="39" label="statefips"/>
+    <category term="SVS" label="event"/>
+  </entry>
+</feed>
