@@ -262,7 +262,8 @@ export interface AlertSourceRow {
   enabled: boolean;
   test_only: boolean;
   state: "on" | "off" | "missing_secret";
-  status: "Fresh" | "Error" | "Off";
+  status: "Fresh" | "Error" | "Late" | "Down" | "Off";
+  since: string | null; // when the source became Late, Down or Error (v22)
   last_checked: string | null;
   last_status: number | null;
   last_changed: string | null;
@@ -309,4 +310,18 @@ export function alertName(row: { event?: string | null; status: string }, fallba
   const status = row.status.toLowerCase();
   const ended = status === "expired" ? " · Expired" : status === "cancel" ? " · Cancelled" : "";
   return `${row.event}${ended}`;
+}
+
+/** Sources that are Down, for the overview banner: names in plain words with since when (v22). */
+export function downSources(rows: AlertSourceRow[] | null): { name: string; since: string | null; why: string | null }[] {
+  return (rows ?? [])
+    .filter((row) => row.status === "Down")
+    .map((row) => ({ name: row.name, since: row.since, why: row.last_error ? (SOURCE_ERRORS[row.last_error] ?? "the last check failed") : null }));
+}
+
+/** "Down since 9:42 PM (could not reach it)" style words for a source's state (never colour alone). */
+export function stateWords(row: Pick<AlertSourceRow, "status" | "since">): string {
+  if (!row.since || row.status === "Fresh" || row.status === "Off") return row.status;
+  const at = new Date(row.since).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  return `${row.status} since ${at}`;
 }
