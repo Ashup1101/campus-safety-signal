@@ -210,7 +210,9 @@ def create_app(
         hub.clock.now,
         local=calendar.local,
     )
-    scheduler.notes_expiry_hours = notes_config.load().expiry_hours
+    notes_rules = notes_config.load()
+    scheduler.notes_expiry_hours = notes_rules.expiry_hours
+    scheduler.comments_expiry_hours = notes_rules.comments.expiry_hours
     scheduler.push = hub.push
     drills = DrillSource()
     weather_path = settings.weather_replays or settings.manual.parent / "weather_replays.yaml"
