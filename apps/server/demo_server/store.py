@@ -288,6 +288,11 @@ DATABASE_UNAVAILABLE = (
     "Can't reach the database (is the Supabase project paused?). Started again, the server will"
     " retry."
 )
+# psycopg quotes the offending part of a malformed URL, which can be part of the password.
+DATABASE_URL_UNREADABLE = (
+    "DEMO_DATABASE_URL is not a readable connection URL. If the password has special characters,"
+    " reset it to letters and numbers, or percent-encode it."
+)
 
 
 class DatabaseUnavailableError(RuntimeError):
@@ -338,6 +343,8 @@ class Store:
                 with connect(url) as conn:
                     have = migrate.current_version(conn)
                 break
+            except psycopg.ProgrammingError:
+                raise DatabaseUnavailableError(DATABASE_URL_UNREADABLE) from None
             except psycopg.OperationalError:
                 if wait is None:
                     raise DatabaseUnavailableError(DATABASE_UNAVAILABLE) from None
