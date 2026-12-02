@@ -3,12 +3,14 @@
 A temporary demo server (SQLite, fake push, no live feeds) plays the demo's main beats over the
 real socket and prints one pass/fail line per beat:
 drill -> the student and parent both get it -> the student's phone says it was shown -> "I'm safe"
-reaches the parent -> "Are you OK?" round trip -> all-clear closes the card.
+reaches the parent -> "Are you OK?" round trip -> all-clear closes the card -> a real-shaped NWS
+weather replay arrives as a weather warning, its update joins the card, and it closes Expired.
 Run: make demo-rehearsal. Exit 1 if any beat fails. Made-up test accounts only.
 """
 
 import sys
 import tempfile
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -17,8 +19,21 @@ from starlette.testclient import WebSocketTestSession
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "apps" / "server"))
 
+from campus_safety.official import weather_archive
 from demo_server.app import create_app
 from demo_server.seed import Settings
+
+FIXTURES = Path(__file__).resolve().parents[1] / "tests" / "fixtures" / "official" / "ipaws"
+WEATHER_ID = "nws-rehearsal"
+
+
+def _weather_replay(root: Path) -> None:
+    """A made-up tornado warning and its update, saved like the archive import would."""
+    steps = tuple(
+        (FIXTURES / name).read_text() for name in ("cap_tornado.xml", "cap_tornado_update.xml")
+    )
+    replay = weather_archive.WeatherReplay(WEATHER_ID, "Rehearsal NWS warning", "made up", steps)
+    weather_archive.write([replay], root / "weather_replays.yaml")
 
 
 def _until(ws: WebSocketTestSession, kind: str, limit: int = 30) -> dict[str, Any]:
@@ -30,15 +45,18 @@ def _until(ws: WebSocketTestSession, kind: str, limit: int = 30) -> dict[str, An
 
 
 def rehearse(root: Path) -> list[tuple[str, bool]]:
+    _weather_replay(root)
     settings = Settings(
         data_dir=root / "d",
         warehouse=root / "none.duckdb",
         tiles=root / "t",
         manual=root / "none.yaml",
         live_feed=False,
+        replay_speed=6000.0,  # 15 real minutes between messages -> 0.15 s
     )
     beats: list[tuple[str, bool]] = []
-    with TestClient(create_app(settings)) as client:
+    app = create_app(settings)
+    with TestClient(app) as client:
 
         def token(account: str) -> str:
             return str(client.post("/api/login", json={"account_id": account}).json()["token"])
@@ -73,6 +91,25 @@ def rehearse(root: Path) -> list[tuple[str, bool]]:
             client.post("/api/drill", headers=console, json={"action": "all_clear"})
             closed = _until(sam, "alert")["alert"]
             beats.append(("All-clear closes the card", bool(closed.get("closed"))))
+            client.post(f"/api/replays/{WEATHER_ID}", headers=console)
+            warning = _until(sam, "alert")["alert"]
+            beats.append(
+                ("Weather replay arrives as a warning", warning.get("event") == "Tornado Warning")
+            )
+            update = _until(sam, "alert")["alert"]
+            beats.append(
+                ("Its update joins the same card", update["thread_id"] == warning["thread_id"])
+            )
+            later = datetime.now(UTC) + timedelta(hours=1)  # past its demo-time end
+            if client.portal is not None:  # set while the client is open
+                client.portal.call(app.state.hub.expire, later)
+            ended = _until(sam, "alert")["alert"]
+            beats.append(
+                (
+                    "Weather card closes Expired",
+                    ended["status"] == "Expired" and bool(ended["closed"]),
+                )
+            )
     return beats
 
 
