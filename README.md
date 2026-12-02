@@ -147,7 +147,55 @@ The local demo runs on test accounts. Before any real student or parent signs in
    a password of letters and numbers), then `make db-migrate` and `make db-check`.
 5. **Sign-in.** Set Supabase Auth's site and redirect URLs, put `SUPABASE_URL` and the keys in
    `.env`, then `make auth-check`; switch `AUTH_MODE=supabase` only after it passes.
-6. **Hosting.** A host for the alert server and website (planned in sprint v23, invite-only until
-   step 1 is done).
+6. **Hosting.** See "Run it hosted" below (invite-only until step 1 is done).
 7. **iPhone builds and real push.** The Apple Developer Program for TestFlight and push.
 8. **Rehearse.** `make demo-rehearsal` must pass before every demo.
+
+## Run it hosted
+
+The same server, off the laptop, for an invite-only pilot: one always-free Linux VM (alert server
+behind Caddy with automatic HTTPS), the website as plain files on a free static host (Cloudflare
+Pages), and Supabase for family data and sign-in. Nothing here deletes data; `make demo` on the Mac
+is unchanged. Do the steps in order; each prints names, never secret values.
+
+1. **Database.** Steps 4 and 5 of "Before real users" (`make db-migrate`, `make db-check` print
+   "check: ok"). The hosted server refuses to start without Supabase sign-in and Postgres, and has
+   no demo logins or demo people.
+2. **VM.** Create an always-free Ubuntu 24.04 VM (Oracle Cloud Always Free or Google Cloud e2-micro)
+   with your SSH key. A free hostname: its IP with dashes plus `.sslip.io`
+   (e.g. `203-0-113-7.sslip.io`). Then, from the Mac:
+   `uv run python scripts/deploy.py render --domain <hostname> --owner-ip <your public IP>`,
+   copy `data/deploy/vm/*` to the VM, and run `sudo bash setup.sh` there once (non-root service
+   user, firewall 80/443 plus SSH from your IP only, keys only, Caddy, nightly backup).
+3. **Settings in `.env`** (names only here): `DEPLOY_HOST` (e.g. `ubuntu@203.0.113.7`),
+   `DEPLOY_DOMAIN` (the hostname), `HOSTED_SERVER` (`https://<hostname>`), `HOSTED_ORIGINS` (the
+   website's `https://…pages.dev` address).
+4. **People.** `configs/pilot_invites.yaml` (local, gitignored): `emails:` may sign up;
+   `test_emails:` may sign up and get test accounts, which receive drills. Add console reviewers to
+   `configs/console_allowlist.yaml` locally. A deploy copies both lists to the VM.
+5. **Server.** `make deploy-secrets` (allowlisted settings to a root-only file on the VM),
+   `make server-bundle` (public derived data only, about 5 MB), `make deploy-server` (this commit
+   plus the bundle; the previous copy is kept), `make deploy-check` (reads `/api/health`).
+6. **Website.** `make app-env` (public values only into `apps/web/.env.local` and
+   `apps/mobile/.env`), then `make web-static HOSTED_SERVER=https://<hostname>` and upload
+   `apps/web/out/` in Cloudflare Pages (Create project, Direct Upload).
+7. **Sign-in URLs** (Supabase, Authentication, URL Configuration): Site URL
+   `https://<website>`; Redirect URLs `https://<website>/console` and the app's link
+   `exp://**/--/auth-callback` (Expo Go).
+8. **Phones.** Start Expo Go from the Mac with the phone on the same Wi-Fi
+   (`npx expo start --go`); once the app is open it talks to the hosted server, also on mobile
+   data. Push works with the app closed through Expo's service.
+9. **Uptime.** A free monitor (for example UptimeRobot) on `https://<hostname>/api/health` every 5
+   minutes, emailing you after 2 failures. Test it once with `make hosted-off`, then
+   `make hosted-on`.
+10. **Smoke test.** `make smoke-hosted` with `SMOKE_CONSOLE_TOKEN`, `SMOKE_STUDENT_TOKEN` and
+    `SMOKE_PARENT_TOKEN`: each test person signs in on the website, and in the browser's console
+    runs `JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => k.endsWith("-auth-token")))).access_token`
+    (tokens last an hour; never share them). It prints pass or fail per step.
+
+- **Off and on.** `make hosted-off` stops the alert service (data, database and VM stay);
+  `make hosted-on` starts it again.
+- **Back to the Mac.** `make app-env-local`, then `make demo` as before.
+- **Backups.** Every night at 08:30 UTC to `/opt/campus-safety/state/backups` on the VM, 14 kept.
+  Restore into an empty database: drop its `public` schema, then
+  `pg_restore --no-owner --dbname <url> <file>`. A copy off the VM waits on a storage-key decision.
