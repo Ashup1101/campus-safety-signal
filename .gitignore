@@ -69,3 +69,6 @@ dbt/dbt_packages/
 sprints/
 # Pilot invite list (v23): testers' emails, local only
 configs/pilot_invites.yaml
+
+# Static website build (v23 make web-static)
+apps/web/out/
