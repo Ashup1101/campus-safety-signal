@@ -141,10 +141,10 @@ class RaveFeedSource:
         self._seen: set[tuple[str, datetime, str]] | None = None
         self._etag: str | None = None
         self._last_modified: str | None = None
-        self.health = Health()
+        self.health = Health(started=datetime.now(UTC))  # wall clock: the injected one is for polls
 
     def record_error(self, error: Exception) -> None:
-        self.health.last_checked, self.health.last_error = self._now(), type(error).__name__
+        self.health.failed(self._now(), type(error).__name__)
 
     def interval(self) -> float:
         high = (self._calendar.high_alert if self._calendar else events.high_alert)(self._now())
@@ -158,8 +158,7 @@ class RaveFeedSource:
         )
         self._etag, self._last_modified = page.etag, page.last_modified
         checked = self._now()
-        self.health.last_checked, self.health.last_status = checked, page.status
-        self.health.last_error = None
+        self.health.checked(checked, page.status)
         if page.status == 304:
             return []
         zone = self._calendar.zone if self._calendar else events.LOCAL

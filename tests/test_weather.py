@@ -77,3 +77,47 @@ def test_in_area_needs_a_listed_county_and_a_polygon_near_campus() -> None:
     assert not weather.in_area(_item(geocodes=("018105",), polygons=(far,)), counties, BOX)
     assert not weather.in_area(_item(geocodes=("018097",), polygons=(near,)), counties, BOX)
     assert weather.in_area(_item(geocodes=("018105",), polygons=(far, near)), counties, BOX)
+
+
+# --- source states (v22 Task 12) ------------------------------------------------------------
+
+from datetime import timedelta  # noqa: E402
+
+from campus_safety.official.common import Health, source_state  # noqa: E402
+
+T0 = datetime(2026, 4, 2, 17, tzinfo=UTC)
+
+
+def test_a_source_is_fresh_then_late_then_down_without_a_good_check() -> None:
+    health = Health(started=T0)
+    health.checked(T0)
+    assert source_state(health, 60, T0 + timedelta(seconds=90)) == ("Fresh", T0)
+    assert source_state(health, 60, T0 + timedelta(minutes=3)) == ("Late", T0)
+    assert source_state(health, 60, T0 + timedelta(minutes=10)) == ("Down", T0)
+
+
+def test_three_failures_in_a_row_are_down_and_a_good_check_resets() -> None:
+    health = Health(started=T0)
+    health.checked(T0)
+    for minute in (1, 2):
+        health.failed(T0 + timedelta(minutes=minute), "fetch")
+    assert source_state(health, 60, T0 + timedelta(minutes=2)) == (
+        "Error",
+        T0 + timedelta(minutes=1),
+    )
+    health.failed(T0 + timedelta(minutes=3), "fetch")
+    assert source_state(health, 600, T0 + timedelta(minutes=3)) == (
+        "Down",
+        T0 + timedelta(minutes=1),
+    )
+    health.checked(T0 + timedelta(minutes=4))
+    assert source_state(health, 60, T0 + timedelta(minutes=4))[0] == "Fresh"
+
+
+def test_a_source_that_never_answers_goes_late_and_webhooks_never_do() -> None:
+    silent = Health(started=T0)
+    assert source_state(silent, 60, T0 + timedelta(minutes=4)) == ("Late", T0)
+    hook = Health(started=T0)
+    assert source_state(hook, 60, T0 + timedelta(days=2), polled=False) == ("Fresh", None)
+    hook.failed(T0, "schema")
+    assert source_state(hook, 60, T0 + timedelta(days=2), polled=False) == ("Error", T0)

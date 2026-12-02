@@ -36,7 +36,7 @@ from campus_safety.notes import config as notes_config
 from campus_safety.notes.filter import contact_details
 from campus_safety.official import campus, registry
 from campus_safety.official.alerts import OfficialAlertSource
-from campus_safety.official.common import Health
+from campus_safety.official.common import Health, source_state
 from demo_server import (
     activity,
     ask,
@@ -732,11 +732,20 @@ def create_app(
         """Every configured alert source with a plain status word (Fresh, Error, Off) and its
         health; never alert text, secret values or secret names."""
         found: list[dict[str, object]] = []
+        now = datetime.now(UTC)
         for entry in configured.entries:
             health = entry.health.as_dict() if entry.health else Health().as_dict()
-            if entry.state == "missing_secret":
+            since: datetime | None = None
+            if entry.state == "off":
+                word = "Off"
+            elif entry.state == "missing_secret" or entry.health is None:
                 health["last_error"] = "missing_secret"
-            word = "Off" if entry.state == "off" else "Error" if health["last_error"] else "Fresh"
+                word = "Error"
+            else:
+                every = getattr(entry.source, "interval", None)
+                interval = every() if callable(every) else entry.config.interval()
+                polled = entry.config.kind != "webhook"
+                word, since = source_state(entry.health, interval, now, polled)
             rejected = getattr(entry.source, "rejected", None)
             found.append(
                 {
@@ -745,7 +754,8 @@ def create_app(
                     "enabled": entry.config.enabled,
                     "test_only": entry.config.test_only,
                     "state": entry.state,
-                    "status": word,
+                    "status": word,  # Fresh, Error, Late, Down or Off
+                    "since": since.isoformat() if since else None,
                     **health,
                     "rejected": dict(rejected) if rejected else {},
                 }
