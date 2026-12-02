@@ -30,7 +30,7 @@ import {
   type Session,
 } from "@/lib/client";
 import { clockTime, type Clock, type Tone } from "@/shared/api";
-import { listState } from "@/lib/console";
+import { alertName, listState } from "@/lib/console";
 
 interface LatencyRow {
   id: string;
@@ -43,6 +43,7 @@ interface LatencyRow {
   received_at: string;
   web_at: string | null;
   ios_at: string | null;
+  event?: string | null; // weather warnings: "Tornado Warning"
 }
 
 interface Replay {
@@ -148,7 +149,7 @@ function LatencyBoard({
                     className="font-medium"
                     style={{ color: color(tokens.alert[tone], dark) }}
                   >
-                    {tokens.alert[tone].label}
+                    {alertName(row, tokens.alert[tone].label)}
                   </span>
                 </td>
                 <td className="py-2 pr-3">{official}</td>

@@ -191,3 +191,27 @@ def test_expired_warnings_close_once_for_the_same_audience_even_after_a_restart(
     assert all(r["text"] == "Made-up alert." for r in expired)  # the same words, never new ones
     public = [r for r in store.alerts(include_test=False) if r["status"] == "Expired"]
     assert [r["thread_id"] for r in public] == [real["thread_id"]]  # test-only stays test-only
+
+
+def test_the_latency_board_rows_name_the_weather_event(tmp_path: Path) -> None:
+    import asyncio
+
+    from demo_server.hub import Clock, Hub
+    from demo_server.store import Store
+
+    store = Store(tmp_path / "demo.sqlite3")
+    hub = Hub(store, Clock(), {})
+    asyncio.run(
+        hub.publish(
+            alert(
+                source="fema_ipaws",
+                kind="ipaws",
+                category="weather",
+                external_id="w1",
+                event="Tornado Warning",
+            )
+        )
+    )
+    asyncio.run(hub.publish(alert(text="Made-up campus alert.")))
+    events = sorted(str(row["event"]) for row in store.latency())
+    assert events == ["None", "Tornado Warning"]

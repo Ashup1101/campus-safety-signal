@@ -1,7 +1,7 @@
 // Console page helpers (web only). Node runs the TypeScript file directly. Made-up numbers.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cadenceWords, errorWords, listState, mapNight, monthlyTotals, outcomeWords, trendZones, zoneLevels } from "./console.ts";
+import { alertName, cadenceWords, errorWords, listState, mapNight, monthlyTotals, outcomeWords, trendZones, zoneLevels } from "./console.ts";
 
 const forecast = (tonight) => ({
   tonight: { night: tonight, zones: [] },
@@ -103,4 +103,12 @@ test("a list that has not answered yet is loading, never empty", () => {
   assert.equal(listState(false, 0), "loading");
   assert.equal(listState(true, 0), "empty");
   assert.equal(listState(true, 3), "ready");
+});
+
+test("the latency board names a weather warning and how it ended; other alerts keep their label", () => {
+  assert.equal(alertName({ event: "Tornado Warning", status: "Extreme" }, "Official alert"), "Tornado Warning");
+  assert.equal(alertName({ event: "Tornado Warning", status: "Expired" }, "Official alert"), "Tornado Warning · Expired");
+  assert.equal(alertName({ event: "Flash Flood Warning", status: "Cancel" }, "Official alert"), "Flash Flood Warning · Cancelled");
+  assert.equal(alertName({ event: null, status: "Severe" }, "Official alert"), "Official alert");
+  assert.equal(alertName({ status: "Severe" }, "Drill"), "Drill");
 });
