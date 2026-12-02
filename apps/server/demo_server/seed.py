@@ -61,6 +61,12 @@ def parse_origins(value: str | None) -> tuple[str, ...]:
     return tuple(found)
 
 
+HOSTED_NEEDS = (
+    "A hosted server needs AUTH_MODE=supabase and DEMO_DATABASE_URL: demo logins never run on the"
+    " internet."
+)
+
+
 def _port(value: str | None) -> int:
     if not value:
         return 8100
@@ -124,6 +130,12 @@ class Settings:
         return self.host in LOCAL_HOSTS
 
     @property
+    def hosted(self) -> bool:
+        """Reachable from the internet: a public bind, or a public (https) site allowed to call it
+        (behind a proxy the bind stays local). No demo logins or personas when hosted."""
+        return not self.local or any(o.startswith("https://") for o in self.origins)
+
+    @property
     def db(self) -> Path | str:
         return self.database_url or self.data_dir / "demo.sqlite3"
 
@@ -142,7 +154,7 @@ def seed(
     now: datetime | None = None,
     geojson: dict[str, Any] | None = None,
 ) -> None:
-    if not store.accounts():
+    if not settings.hosted and not store.accounts():  # demo personas: never on a hosted server
         for account in ACCOUNTS:
             store.add_account(account)
         for parent, student, label in LINKS:
