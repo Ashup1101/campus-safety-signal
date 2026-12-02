@@ -69,7 +69,6 @@ from demo_server.supabase_auth import Session, SessionError, Verifier
 
 # The web app runs on 3100 (3000 is often taken by other local projects).
 log = logging.getLogger(__name__)
-ORIGINS = ["http://localhost:3100", "http://127.0.0.1:3100"]
 EXPIRY_CHECK_SECONDS = 30.0  # weather warnings: how often ended ones are closed
 
 
@@ -251,7 +250,7 @@ def create_app(
     app = FastAPI(title="campus-safety-signal demo", lifespan=lifespan)
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=ORIGINS,
+        allow_origins=list(settings.origins),
         allow_methods=["GET", "POST"],
         allow_headers=["Authorization", "Content-Type"],
     )

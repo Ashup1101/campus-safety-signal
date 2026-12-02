@@ -2,6 +2,7 @@
 
 import logging
 import os
+import re
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -33,10 +34,52 @@ ZONES = {
 
 log = logging.getLogger(__name__)
 
+LOCAL_HOSTS = ("127.0.0.1", "localhost", "::1")
+LOCAL_ORIGINS = ("http://localhost:3100", "http://127.0.0.1:3100")
+
+
+class SettingsError(ValueError):
+    """An environment setting is unusable; the message names the variable, never a secret."""
+
+
+def parse_origins(value: str | None) -> tuple[str, ...]:
+    """DEMO_ORIGINS: comma-separated site origins the browser may call from. https only, except
+    the local console (http://localhost or 127.0.0.1 with a port). Unset: the local console."""
+    if not value or not value.strip():
+        return LOCAL_ORIGINS
+    found = []
+    for raw in value.split(","):
+        origin = raw.strip().rstrip("/")
+        if not origin:
+            continue
+        local = re.fullmatch(r"http://(localhost|127\.0\.0\.1)(:\d{1,5})?", origin)
+        if not (local or re.fullmatch(r"https://[A-Za-z0-9.-]+(:\d{1,5})?", origin)):
+            raise SettingsError("DEMO_ORIGINS: each origin must be https://host (or local http)")
+        found.append(origin)
+    if not found:
+        raise SettingsError("DEMO_ORIGINS: no origins listed")
+    return tuple(found)
+
+
+def _port(value: str | None) -> int:
+    if not value:
+        return 8100
+    if not value.isdigit() or not 0 < int(value) < 65536:
+        raise SettingsError("DEMO_PORT: must be a port number")
+    return int(value)
+
 
 @dataclass(frozen=True)
 class Settings:
-    data_dir: Path = ROOT / "data" / "demo"
+    data_dir: Path = field(
+        default_factory=lambda: Path(os.environ.get("DEMO_DATA_DIR") or ROOT / "data" / "demo")
+    )
+    # Where the server listens and which sites may call it (v23). Defaults: the local demo.
+    host: str = field(default_factory=lambda: os.environ.get("DEMO_HOST") or "127.0.0.1")
+    port: int = field(default_factory=lambda: _port(os.environ.get("DEMO_PORT")))
+    origins: tuple[str, ...] = field(
+        default_factory=lambda: parse_origins(os.environ.get("DEMO_ORIGINS"))
+    )
     warehouse: Path = ROOT / "data" / "warehouse" / "warehouse.duckdb"
     manual: Path = ROOT / "data" / "manual" / "demo_incidents.yaml"
     # Real past NWS warnings (alerts weather import-archive); default: beside `manual`.
@@ -74,6 +117,11 @@ class Settings:
     supabase_jwt_secret: str | None = field(
         default_factory=lambda: os.environ.get("SUPABASE_JWT_SECRET") or None, repr=False
     )
+
+    @property
+    def local(self) -> bool:
+        """Listening on this machine only (the local demo)."""
+        return self.host in LOCAL_HOSTS
 
     @property
     def db(self) -> Path | str:
