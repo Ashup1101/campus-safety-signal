@@ -167,6 +167,16 @@ class Settings:
         return self.database_url or self.data_dir / "demo.sqlite3"
 
 
+def pilot_testers(path: Path) -> frozenset[str]:
+    """`test_emails:` in the pilot invite list: these may sign up and get test accounts, which
+    receive drills and replays (v23). Lower-cased; none without the file."""
+    if not path.is_file():
+        return frozenset()
+    data = yaml.safe_load(path.read_text()) or {}
+    found = data.get("test_emails") or []
+    return frozenset(str(e).strip().lower() for e in found if str(e).strip())
+
+
 def console_emails(path: Path) -> frozenset[str]:
     """Lower-cased addresses in an `emails:` list file (the console allowlist, the pilot invite
     list); none without the file."""

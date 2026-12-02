@@ -62,7 +62,14 @@ from demo_server.email_channel import EmailChannel, EmailSettings
 from demo_server.hub import Clock, Hub
 from demo_server.mailbox import MailboxChannel
 from demo_server.scheduler import Scheduler
-from demo_server.seed import HOSTED_NEEDS, Settings, SettingsError, console_emails, seed
+from demo_server.seed import (
+    HOSTED_NEEDS,
+    Settings,
+    SettingsError,
+    console_emails,
+    pilot_testers,
+    seed,
+)
 from demo_server.sources import DrillSource, ReplaySource, load_replays, load_weather_replays
 from demo_server.store import NOTIFICATION_KINDS, Account, Store, Zone
 from demo_server.supabase_auth import Session, SessionError, Verifier
@@ -291,7 +298,10 @@ def create_app(
 
     supabase = settings.auth_mode == "supabase"
     console_list = console_emails(settings.console_allowlist) if supabase else frozenset()
-    pilot_list = console_emails(settings.pilot_invites) if settings.invite_only else frozenset()
+    testers = pilot_testers(settings.pilot_invites) if supabase else frozenset()
+    pilot_list = (
+        console_emails(settings.pilot_invites) | testers if settings.invite_only else frozenset()
+    )
     verifier = Verifier(settings.supabase_url, settings.supabase_jwt_secret) if supabase else None
     if verifier is not None:
         verifier.load()  # a wrong SUPABASE_URL stops start-up in plain words
@@ -500,8 +510,9 @@ def create_app(
             or (body.role == "student" and store.invited(session.email, datetime.now(UTC)))
         ):
             raise HTTPException(403, INVITE_ONLY)
+        tester = session.email in testers  # test accounts get drills and replays
         account = Account(
-            f"{body.role}_{secrets.token_hex(4)}", body.role, name, False, session.email, True
+            f"{body.role}_{secrets.token_hex(4)}", body.role, name, tester, session.email, True
         )
         store.add_account(account)
         store.set_auth_user(account.id, session.user_id)

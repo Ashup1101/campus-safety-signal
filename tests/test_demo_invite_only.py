@@ -49,3 +49,14 @@ def test_the_pilot_list_and_a_parents_invite_let_people_in(tmp_path: Path) -> No
 def test_open_sign_up_lets_anyone_choose(tmp_path: Path) -> None:
     _, client = supabase_client(tmp_path, signup_mode="open", pilot_invites=tmp_path / "none.yaml")
     assert choose(client, "anyone@example.test", "student").status_code == 201
+
+
+def test_listed_testers_get_test_accounts_that_receive_drills(tmp_path: Path) -> None:
+    invites = tmp_path / "pilot_invites.yaml"
+    invites.write_text("emails: [pat@example.test]\ntest_emails: [Tess@Example.test]\n")
+    app, client = supabase_client(tmp_path, signup_mode="invite", pilot_invites=invites)
+    assert choose(client, "tess@example.test", "student").status_code == 201
+    assert choose(client, "pat@example.test", "parent").status_code == 201
+    tess = app.state.store.account_by_email("tess@example.test")
+    pat = app.state.store.account_by_email("pat@example.test")
+    assert tess is not None and tess.is_test and pat is not None and not pat.is_test
