@@ -63,7 +63,7 @@ from demo_server.hub import Clock, Hub
 from demo_server.mailbox import MailboxChannel
 from demo_server.scheduler import Scheduler
 from demo_server.seed import Settings, console_emails, seed
-from demo_server.sources import DrillSource, ReplaySource, load_replays
+from demo_server.sources import DrillSource, ReplaySource, load_replays, load_weather_replays
 from demo_server.store import NOTIFICATION_KINDS, Account, Store, Zone
 from demo_server.supabase_auth import Session, SessionError, Verifier
 
@@ -197,7 +197,8 @@ def create_app(
     scheduler.notes_expiry_hours = notes_config.load().expiry_hours
     scheduler.push = hub.push
     drills = DrillSource()
-    replays = ReplaySource(load_replays(settings.manual))
+    weather_path = settings.weather_replays or settings.manual.parent / "weather_replays.yaml"
+    replays = ReplaySource({**load_replays(settings.manual), **load_weather_replays(weather_path)})
     lake = open_lake(settings.lake_uri) if settings.live_feed else None
     configured = registry.build(
         campus_config,

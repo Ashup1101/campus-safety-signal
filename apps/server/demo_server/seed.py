@@ -39,6 +39,8 @@ class Settings:
     data_dir: Path = ROOT / "data" / "demo"
     warehouse: Path = ROOT / "data" / "warehouse" / "warehouse.duckdb"
     manual: Path = ROOT / "data" / "manual" / "demo_incidents.yaml"
+    # Real past NWS warnings (alerts weather import-archive); default: beside `manual`.
+    weather_replays: Path | None = None
     tiles: Path = ROOT / "data" / "demo" / "tiles"
     gaps: Path = ROOT / "configs" / "gaps.yaml"
     rag_index: Path = ROOT / "data" / "rag" / "index.duckdb"
