@@ -70,7 +70,8 @@ is a fictional campus with one source of each kind; it runs end to end in the te
    allowlist plus DKIM pass) and `vendor_api` (a JSON alert list read through dotted-path
    field mappings). `test_only: true` keeps a source on test accounts while you try it.
    `category: weather` marks a weather source, so people can mute weather pushes on their own;
-   every other source is `emergency`.
+   every other source is `emergency`. `ipaws` reads National Weather Service warnings from FEMA's
+   public IPAWS feed (see "Weather warnings" below).
 3. Secrets are never written in the file: each `*_env` param names an environment variable.
 4. Give it its own look and place (all optional; IU's values are the defaults):
    - `institution` and `console_title`: the words in "Not an official … service", push titles and
@@ -90,7 +91,9 @@ is a fictional campus with one source of each kind; it runs end to end in the te
    `--fetch-once <name>` reads one source without sending.
 6. Run the demo with it: `CAMPUS_CONFIG=<file> make demo`. Pollers start only when live feeds are
    on (the default for `make demo`; `DEMO_LIVE_FEED=0` turns them off). The console Health data at
-   `/api/console/sources` shows each source's status.
+   `/api/console/sources` shows each source's status: Fresh, Error, Late (no good check for 3
+   intervals), Down (10 intervals, or 3 failures in a row) or Off, with since when. The console
+   overview shows a banner naming every Down source.
 
 Every outbound fetch checks robots.txt first and identifies itself honestly. Alerts are relayed
 word for word; a thread closes only on the source's own all-clear word (`all_clear_words`).
@@ -109,6 +112,27 @@ word for word; a thread closes only on the source's own all-clear word (`all_cle
   (a test checks).
 - **Feedback** (Settings): 1 to 1,000 characters, 5 a day per account, no location; the console
   Pilot tab lists it with the sender's role and time, never who sent it.
+
+## Weather warnings
+
+- **Source.** Kind `ipaws` reads FEMA's public IPAWS feed (`apps.fema.gov`): an index of current
+  alerts, each linking to its CAP message. The National Weather Service API is not used: its
+  robots.txt refuses automated clients.
+- **Which ones.** `state_fips` (2-digit, quoted, e.g. `"18"`) filters the index before anything is
+  fetched; `county_codes` (6-digit SAME codes, quoted, e.g. `"018105"` for Monroe County) must be
+  named by the warning, and any warning polygon must touch `map.service_area`. `event_codes`
+  defaults to TOR, SVR, SVS, FFW, FFS, EWW, SQW, BZW. Test codes are always skipped, and codes that
+  describe people (CAE, BLU, LEW) are refused at start-up.
+- **On screen.** Relayed word for word as kind `weather`, titled with the warning name, "Until
+  <time>" in campus time and "From <sender> via FEMA IPAWS". Updates and cancels join the warning
+  they reference; when the end time passes the card closes "Expired" (checked every 30 s, also
+  after a restart). Too long to relay: the headline and link instead.
+- **Replays.** `www.fema.gov` refuses automated clients (robots.txt answered 403 on 2026-12-01),
+  so past warnings come from a file you save once in a browser: open an OpenFEMA
+  `IpawsArchivedAlerts` API query, save the JSON into `data/manual/fema/`, then run
+  `uv run alerts weather import-archive [--since YYYY-MM-DD] [--limit N]`. It keeps only messages
+  that pass the same rules and writes `data/manual/weather_replays.yaml`; the console lists them
+  as "Real NWS warning, <area>, <date>" and plays them to test accounts only.
 
 ## Before real users
 

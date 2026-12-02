@@ -49,8 +49,9 @@ alert_sources:
       url: https://emergency.iu.edu/rave/index.html
       campus: IU Bloomington
   # National Weather Service warnings for Monroe County, from FEMA's public IPAWS feed (the
-  # NWS API refuses automated clients). Only warning codes on the list below are relayed, and only
-  # when the warning names Monroe County and its area touches map.service_area.
+  # NWS API refuses automated clients). Relayed only when the warning names a county below and its
+  # area touches map.service_area. event_codes (optional) defaults to TOR, SVR, SVS, FFW, FFS, EWW,
+  # SQW, BZW; CAE, BLU and LEW describe people and are refused. Codes are quoted text.
   - name: fema_ipaws
     kind: ipaws
     category: weather
