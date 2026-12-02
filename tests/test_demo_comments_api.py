@@ -132,3 +132,38 @@ def test_three_reports_hide_and_only_the_poster_withdraws(api: tuple[Any, TestCl
     assert client.delete(gone, headers=auth(client, "student_sam")).status_code == 404
     assert client.delete(gone, headers=auth(client, "student_alex")).status_code == 204
     assert read(client, "parent_mom")["comments"] == []
+
+
+def until(socket: Any, kind: str, limit: int = 40) -> dict[str, Any]:
+    for _ in range(limit):
+        message: dict[str, Any] = socket.receive_json()
+        if message.get("type") == kind:
+            return message
+    raise AssertionError(f"no {kind} message")
+
+
+def test_a_comment_reaches_another_viewer_live_and_hiding_it_too(
+    api: tuple[Any, TestClient],
+) -> None:
+    _, client = api
+    with client, client.websocket_connect(f"/ws?token={token(client, 'parent_mom')}") as mom:
+        made = comment(client, "student_sam", "Police tape across Kirkwood at Dunn")
+        assert made.status_code == 201
+        live = until(mom, "comment")["comment"]
+        assert (live["thread_id"], live["text"], live["by"]) == (
+            "t1",
+            "Police tape across Kirkwood at Dunn",
+            "student nearby",
+        )
+        assert "account_id" not in live
+        path = f"/api/comments/{made.json()['id']}/report"
+        for who in ("student_alex", "parent_dad", "parent_mom"):
+            client.post(path, headers=auth(client, who))
+        hidden = until(mom, "comment_hidden")
+        assert (hidden["thread_id"], hidden["id"]) == ("t1", made.json()["id"])
+        held = comment(client, "student_alex", "heard a gun near the library")
+        assert held.status_code == 202  # held comments are never sent to anyone
+
+
+def token(client: TestClient, who: str) -> str:
+    return str(client.post("/api/login", json={"account_id": who}).json()["token"])
