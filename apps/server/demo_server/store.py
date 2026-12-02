@@ -141,6 +141,26 @@ create table if not exists note_reports (
     account_id text not null references accounts (id),
     primary key (note_id, account_id)
 );
+create table if not exists comments (
+    id integer primary key,
+    thread_id text not null,
+    account_id text not null references accounts (id),
+    text text not null,
+    state text not null check (state in ('held', 'visible', 'hidden')),
+    test_only integer not null,
+    created_at text not null
+);
+create index if not exists comments_thread on comments (thread_id, id);
+create table if not exists comment_reports (
+    comment_id integer not null references comments (id) on delete cascade,
+    account_id text not null references accounts (id),
+    created_at text not null,
+    primary key (comment_id, account_id)
+);
+create table if not exists thread_comment_state (
+    thread_id text primary key,
+    open integer not null
+);
 create table if not exists bans (
     account_id text primary key references accounts (id),
     until text not null
@@ -707,6 +727,114 @@ class Store:
             "select count(*) from note_reports where note_id = ?", (note_id,)
         ).fetchone()
         return int(row[0])
+
+    # Live comments (v24): no location, no names shown; text stored as typed.
+    COMMENT_COLUMNS = ("id", "thread_id", "account_id", "text", "state", "test_only", "created_at")
+
+    def _comment_rows(self, sql: str, params: tuple[Any, ...]) -> list[dict[str, Any]]:
+        rows = self._db.execute(sql, params).fetchall()
+        return [
+            {**dict(zip(self.COMMENT_COLUMNS, r, strict=True)), "test_only": bool(r[5])}
+            for r in rows
+        ]
+
+    @_locked
+    def add_comment(
+        self, thread_id: str, account_id: str, text: str, state: str, test_only: bool, now: datetime
+    ) -> int:
+        with self._db:
+            row = self._db.execute(
+                "insert into comments (thread_id, account_id, text, state, test_only, created_at)"
+                " values (?, ?, ?, ?, ?, ?) returning id",
+                (thread_id, account_id, text, state, int(test_only), now.isoformat()),
+            ).fetchone()
+        return int(row[0])
+
+    @_locked
+    def comment(self, comment_id: int) -> dict[str, Any] | None:
+        found = self._comment_rows(
+            f"select {', '.join(self.COMMENT_COLUMNS)} from comments where id = ?",  # noqa: S608
+            (comment_id,),
+        )
+        return found[0] if found else None
+
+    @_locked
+    def comments_of(self, thread_id: str, state: str = "visible") -> list[dict[str, Any]]:
+        """A thread's comments in one state, newest first."""
+        return self._comment_rows(
+            f"select {', '.join(self.COMMENT_COLUMNS)} from comments"  # noqa: S608
+            " where thread_id = ? and state = ? order by id desc",
+            (thread_id, state),
+        )
+
+    @_locked
+    def comments_in(self, states: tuple[str, ...]) -> list[dict[str, Any]]:
+        """The moderation queue: every comment in these states, newest first."""
+        marks = ", ".join("?" for _ in states)
+        return self._comment_rows(
+            f"select {', '.join(self.COMMENT_COLUMNS)} from comments"  # noqa: S608
+            f" where state in ({marks}) order by id desc",
+            states,
+        )
+
+    @_locked
+    def set_comment_state(self, comment_id: int, state: str) -> bool:
+        with self._db:
+            cursor = self._db.execute(
+                "update comments set state = ? where id = ?", (state, comment_id)
+            )
+        return bool(cursor.rowcount)
+
+    @_locked
+    def withdraw_comment(self, comment_id: int, account_id: str) -> bool:
+        """The poster takes their own comment back: it is deleted, reports with it."""
+        with self._db:
+            return bool(
+                self._db.execute(
+                    "delete from comments where id = ? and account_id = ?", (comment_id, account_id)
+                ).rowcount
+            )
+
+    @_locked
+    def posted(self, account_id: str, thread_id: str) -> tuple[int, datetime | None]:
+        """Comments this person posted on this thread, and when they last posted anywhere."""
+        count = self._db.execute(
+            "select count(*) from comments where account_id = ? and thread_id = ?",
+            (account_id, thread_id),
+        ).fetchone()[0]
+        last = self._db.execute(
+            "select max(created_at) from comments where account_id = ?", (account_id,)
+        ).fetchone()[0]
+        return int(count), datetime.fromisoformat(last) if last else None
+
+    @_locked
+    def report_comment(self, comment_id: int, account_id: str, now: datetime) -> int | None:
+        """Record one person's report; the comment's distinct report count, or None if they had
+        already reported it."""
+        with self._db:
+            added = self._db.execute(
+                insert_ignore_sql("comment_reports", ("comment_id", "account_id", "created_at")),
+                (comment_id, account_id, now.isoformat()),
+            ).rowcount
+            count = self._db.execute(
+                "select count(*) from comment_reports where comment_id = ?", (comment_id,)
+            ).fetchone()[0]
+        return int(count) if added else None
+
+    @_locked
+    def comments_open(self, thread_id: str) -> bool:
+        row = self._db.execute(
+            "select open from thread_comment_state where thread_id = ?", (thread_id,)
+        ).fetchone()
+        return bool(row[0]) if row else True
+
+    @_locked
+    def set_comments_open(self, thread_id: str, is_open: bool) -> None:
+        with self._db:
+            self._db.execute(
+                upsert_sql("thread_comment_state", ("thread_id", "open"), ("thread_id",)),
+                (thread_id, int(is_open)),
+            )
 
     @_locked
     def ban(self, account_id: str, until: datetime) -> None:
@@ -1410,6 +1538,8 @@ class Store:
                 "survey_answers",
                 "note_reports",
                 "notes",
+                "comment_reports",
+                "comments",
                 "bans",
                 "outbox",
                 "push_log",
