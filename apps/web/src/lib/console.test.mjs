@@ -1,7 +1,7 @@
 // Console page helpers (web only). Node runs the TypeScript file directly. Made-up numbers.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { alertName, cadenceWords, errorWords, listState, mapNight, monthlyTotals, outcomeWords, trendZones, zoneLevels } from "./console.ts";
+import { alertName, downSources, stateWords, cadenceWords, errorWords, listState, mapNight, monthlyTotals, outcomeWords, trendZones, zoneLevels } from "./console.ts";
 
 const forecast = (tonight) => ({
   tonight: { night: tonight, zones: [] },
@@ -111,4 +111,25 @@ test("the latency board names a weather warning and how it ended; other alerts k
   assert.equal(alertName({ event: "Flash Flood Warning", status: "Cancel" }, "Official alert"), "Flash Flood Warning · Cancelled");
   assert.equal(alertName({ event: null, status: "Severe" }, "Official alert"), "Official alert");
   assert.equal(alertName({ status: "Severe" }, "Drill"), "Drill");
+});
+
+const source = (name, status, extra = {}) => ({ name, kind: "ipaws", enabled: true, test_only: false, state: "on", status, since: null, last_checked: null, last_status: null, last_changed: null, last_error: null, rejected: {}, ...extra });
+
+test("the overview banner lists only Down sources, with since and the reason in words", () => {
+  const rows = [
+    source("iu_rave_feed", "Down", { since: "2026-12-01T02:42:00Z", last_error: "fetch" }),
+    source("fema_ipaws", "Late", { since: "2026-12-01T02:50:00Z" }),
+    source("esu_hook", "Fresh"),
+  ];
+  assert.deepEqual(downSources(rows), [{ name: "iu_rave_feed", since: "2026-12-01T02:42:00Z", why: "could not reach it" }]);
+  assert.deepEqual(downSources(null), []);
+  assert.deepEqual(downSources([source("a", "Fresh"), source("b", "Off")]), []);
+});
+
+test("state words say since when for Late, Down and Error; Fresh and Off stand alone", () => {
+  assert.match(stateWords({ status: "Down", since: "2026-12-01T02:42:00Z" }), /^Down since [A-Z][a-z]{2} \d{1,2}, \d{1,2}:42 (AM|PM)$/);
+  assert.match(stateWords({ status: "Late", since: "2026-12-01T02:50:00Z" }), /^Late since /);
+  assert.equal(stateWords({ status: "Fresh", since: "2026-12-01T02:50:00Z" }), "Fresh");
+  assert.equal(stateWords({ status: "Off", since: null }), "Off");
+  assert.equal(stateWords({ status: "Error", since: null }), "Error");
 });

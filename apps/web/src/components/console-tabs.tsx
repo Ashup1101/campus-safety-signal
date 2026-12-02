@@ -10,7 +10,7 @@ import {
 import { ConsoleAlertMetrics } from "@/components/console-alert-metrics";
 import { ChartWithTable } from "@/components/console-charts";
 import { ConsoleForecastMap } from "@/components/console-forecast-map";
-import { ConsoleAlertSources } from "@/components/console-alert-sources";
+import { ConsoleAlertSources, SourcesDownBanner } from "@/components/console-alert-sources";
 import { ConsoleHealth } from "@/components/console-health";
 import { ConsoleModels } from "@/components/console-models";
 import { ConsoleNotes } from "@/components/console-notes";
@@ -381,8 +381,9 @@ export function ConsoleTabs({
     tab === "Health" ? "/api/console/errors" : null,
     token,
   );
+  // Read on the Overview too: its banner names every Down source (v22).
   const alertSources = useConsole<AlertSourceRow[]>(
-    tab === "Health" ? "/api/console/sources" : null,
+    tab === "Health" || tab === "Overview" ? "/api/console/sources" : null,
     token,
   );
 
@@ -463,6 +464,7 @@ export function ConsoleTabs({
           aria-labelledby={`tab-${i}`}
           hidden={tab !== name}
         >
+          {tab === name && name === "Overview" && <SourcesDownBanner rows={alertSources} />}
           {tab === name && name === "Overview" && overview}
           {tab === name && name === "Forecasts" && (
             <Panel
