@@ -12,7 +12,7 @@ import urllib.request
 from typing import Any
 
 from campus_safety.env import load_keys
-from demo_server.seed import Settings, seed
+from demo_server.seed import Settings, SettingsError, seed
 from demo_server.store import Store
 
 # 8100 / 3100: ports 8000 and 3000 are often taken by other local projects.
@@ -48,7 +48,9 @@ DATABASE_KEYS = ("DEMO_DATABASE_URL",)
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="demo_server")
     commands = parser.add_subparsers(dest="command", required=True)
-    serve = commands.add_parser("serve", help="run the local demo server on 127.0.0.1:8100")
+    serve = commands.add_parser(
+        "serve", help="run the server (127.0.0.1:8100 unless DEMO_HOST / DEMO_PORT say otherwise)"
+    )
     serve.add_argument("--no-live-feed", action="store_true", help="do not poll IU's alert feed")
     commands.add_parser("seed", help="(re)build demo accounts and activity levels")
     commands.add_parser("drill", help='send "DRILL: Shelter in place, avoid Kirkwood Avenue."')
@@ -67,11 +69,14 @@ def main(argv: list[str] | None = None) -> int:
         from demo_server.supabase_auth import SignInSetupError
 
         try:
-            app = create_app(Settings(live_feed=live_feed_on(args.no_live_feed)))
-        except (DatabaseUnavailableError, SignInSetupError) as e:
+            settings = Settings(live_feed=live_feed_on(args.no_live_feed))
+            app = create_app(settings)
+        except (DatabaseUnavailableError, SignInSetupError, SettingsError) as e:
             print(e)  # plain words only: never the URL or the driver's message
             return 1
-        uvicorn.run(app, host="127.0.0.1", port=PORT, access_log=False, ws_max_size=65536)
+        uvicorn.run(
+            app, host=settings.host, port=settings.port, access_log=False, ws_max_size=65536
+        )
     elif args.command == "seed":
         settings = Settings()
         store = Store(settings.db)
