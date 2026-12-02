@@ -9,6 +9,8 @@ step of README "Run it hosted".
 - `secrets` (make deploy-secrets): the allowlisted names from the local .env, plus the hosted
   settings, into /etc/campus-safety/env on the VM (root only, mode 600) through SSH's stdin.
   Values never appear in commands, output or logs; only names are printed.
+- `off` / `on` (make hosted-off / hosted-on): stop and disable, or enable and start, the alert
+  service. Data, the database and the VM stay; nothing is deleted.
 
 Values are never secrets; secrets go only through `deploy-secrets` (Task 10).
 """
@@ -223,6 +225,20 @@ def deploy_secrets(host: str, text: str, runner: Runner | None = None) -> None:
         raise DeployError("could not write the env file on the VM")
 
 
+SWITCH = {
+    # exit 0 only once the service is really stopped
+    "off": "sudo systemctl disable --now campus-safety"
+    " && ! systemctl is-active --quiet campus-safety",
+    "on": "sudo systemctl enable --now campus-safety && systemctl is-active campus-safety",
+}
+
+
+def switch(host: str, state: str, runner: Runner | None = None) -> None:
+    """Stop (off) or start (on) the alert service only; nothing is deleted."""
+    if (runner or run)(["ssh", host, SWITCH[state]], None) != 0:
+        raise DeployError(f"could not switch the server {state}")
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="deploy", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -236,6 +252,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     secrets = commands.add_parser("secrets", help="allowlisted .env names -> the VM's env file")
     secrets.add_argument("--host", help="SSH target (default DEPLOY_HOST)")
     secrets.add_argument("--origins", help="the website's https origin (default HOSTED_ORIGINS)")
+    for state in ("off", "on"):
+        flip = commands.add_parser(state, help=f"switch the hosted alert service {state}")
+        flip.add_argument("--host", help="SSH target (default DEPLOY_HOST)")
     args = parser.parse_args(argv)
     try:
         if args.command == "render":
@@ -248,6 +267,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"deployed {version}: now run make deploy-check")
         elif args.command == "check":
             print(deploy_check(setting("DEPLOY_DOMAIN", args.domain)))
+        elif args.command in SWITCH:
+            switch(setting("DEPLOY_HOST", args.host), args.command)
+            print(f"hosted alert service {args.command} (data kept)")
         elif args.command == "secrets":
             host = setting("DEPLOY_HOST", args.host)
             origins = setting("HOSTED_ORIGINS", args.origins)
