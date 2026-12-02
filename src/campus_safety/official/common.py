@@ -40,12 +40,17 @@ class TooLongError(ValueError):
 @dataclass
 class Health:
     """What the console shows about a source: when it last checked, the HTTP status, when it last
-    had something new, and the last error kind (never alert text)."""
+    had something new, and the last error kind (never alert text). last_ok and failures (in a row,
+    since failing_since) give the source state: Fresh, Error, Late or Down."""
 
     last_checked: datetime | None = None
     last_status: int | None = None
     last_changed: datetime | None = None
     last_error: str | None = None
+    last_ok: datetime | None = None
+    failures: int = 0
+    failing_since: datetime | None = None
+    started: datetime | None = None  # when the source began; a source that never answers goes Late
 
     def as_dict(self) -> dict[str, object]:
         def stamp(at: datetime | None) -> str | None:
@@ -60,9 +65,40 @@ class Health:
 
     def checked(self, at: datetime, status: int | None = None) -> None:
         self.last_checked, self.last_status, self.last_error = at, status, None
+        self.last_ok, self.failures, self.failing_since = at, 0, None
 
     def failed(self, at: datetime, kind: str) -> None:
         self.last_checked, self.last_error = at, kind
+        if self.failures == 0:
+            self.failing_since = at
+        self.failures += 1
+
+
+LATE_AFTER, DOWN_AFTER, DOWN_FAILURES = (
+    3,
+    10,
+    3,
+)  # intervals without a good check; failures in a row
+
+
+def source_state(
+    health: Health, interval_seconds: float, now: datetime, polled: bool = True
+) -> tuple[str, datetime | None]:
+    """The console's word for a running source, and since when: Down (3 failures in a row, or no
+    good check for 10 intervals), Late (no good check for 3 intervals), Error (a recent failure),
+    else Fresh. Webhooks are never Late or Down: nothing is polled, so silence is normal."""
+    if polled and health.failures >= DOWN_FAILURES:
+        return "Down", health.failing_since
+    reference = health.last_ok or health.started
+    if polled and reference is not None:
+        quiet = (now - reference).total_seconds()
+        if quiet >= DOWN_AFTER * interval_seconds:
+            return "Down", reference
+        if quiet >= LATE_AFTER * interval_seconds:
+            return "Late", reference
+    if health.last_error:
+        return "Error", health.failing_since or health.last_checked
+    return "Fresh", health.last_ok
 
 
 def clean_text(text: str) -> str:
@@ -243,7 +279,7 @@ class PollingSource:
         self._interval = interval_seconds
         self._sleep, self._now = sleep, now
         self._baseline = Baseline(name)
-        self.health = Health()
+        self.health = Health(started=now())
 
     async def fetch_items(self) -> list[Item] | None:
         """Everything the source lists now, or None when it reports no change."""

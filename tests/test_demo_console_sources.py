@@ -48,7 +48,8 @@ def test_console_sees_every_source_with_a_status_word(client: TestClient) -> Non
     assert (by_name["esu_feed"]["status"], by_name["esu_feed"]["state"]) == ("Off", "off")
     assert by_name["esu_hook"]["status"] == "Fresh" and by_name["esu_hook"]["kind"] == "webhook"
     assert by_name["esu_mail"]["enabled"] is False
-    expected = {"name", "kind", "enabled", "test_only", "state", "status", "last_checked"}
+    assert by_name["esu_hook"]["since"] is None  # a webhook with nothing received yet
+    expected = {"name", "kind", "enabled", "test_only", "state", "status", "since", "last_checked"}
     assert expected <= set(by_name["esu_hook"])
     assert "made-up-hook-value" not in str(rows) and HOOK_VAR not in str(rows)
 
