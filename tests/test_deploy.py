@@ -30,7 +30,15 @@ def no_real_commands(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_the_vm_files_render_with_sample_values(tmp_path: Path) -> None:
     written = {p.name: p.read_text() for p in deploy.render_vm(VALUES, tmp_path)}
-    assert set(written) == {"setup.sh", "campus-safety.service", "Caddyfile"}
+    assert set(written) == {
+        "setup.sh",
+        "campus-safety.service",
+        "Caddyfile",
+        "campus-safety-backup.service",
+        "campus-safety-backup.timer",
+    }
+    assert "OnCalendar=*-*-* 08:30:00 UTC" in written["campus-safety-backup.timer"]
+    assert "campus-safety-backup.timer" in written["setup.sh"]
     assert all("{{" not in text for text in written.values())
     unit = written["campus-safety.service"]
     for line in (

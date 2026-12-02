@@ -33,6 +33,8 @@ TEMPLATES = {
     "setup.sh": "setup.sh",
     "campus-safety.service": "campus-safety.service",
     "Caddyfile.tmpl": "Caddyfile",
+    "campus-safety-backup.service": "campus-safety-backup.service",
+    "campus-safety-backup.timer": "campus-safety-backup.timer",
 }
 PLACEHOLDER = re.compile(r"\{\{([A-Z_]+)\}\}")
 HOSTNAME = re.compile(r"[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+")

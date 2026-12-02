@@ -1,0 +1,10 @@
+# Runs the backup every night at 08:30 UTC (3:30 AM Indiana time); a missed night runs at boot.
+[Unit]
+Description=Nightly Campus Safety Signal database backup
+
+[Timer]
+OnCalendar=*-*-* 08:30:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target
