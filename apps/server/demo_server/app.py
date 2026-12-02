@@ -421,6 +421,7 @@ def create_app(
     comments_api.register(
         app,
         current,
+        console,
         store,
         geojson,
         notes_settings,
