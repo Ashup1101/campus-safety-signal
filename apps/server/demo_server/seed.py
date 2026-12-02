@@ -117,6 +117,11 @@ class Settings:
     # Push to closed apps: "off" (default) or "expo" (Expo's service; EXPO_ACCESS_TOKEN optional).
     push_mode: str = field(default_factory=lambda: os.environ.get("PUSH_MODE", "off") or "off")
     console_allowlist: Path = ROOT / "configs" / "console_allowlist.yaml"
+    # Sign-up (v23): "invite" (only invited emails may create an account) or "open". Unset: invite
+    # when hosted, open on the local demo. Invited = a parent's pending invite (student role) or
+    # listed in pilot_invites (local, gitignored; any role).
+    signup_mode: str = field(default_factory=lambda: os.environ.get("SIGNUP_MODE", "") or "")
+    pilot_invites: Path = ROOT / "configs" / "pilot_invites.yaml"
     supabase_service_key: str | None = field(  # admin API (delete account); a secret
         default_factory=lambda: os.environ.get("SUPABASE_SERVICE_ROLE_KEY") or None, repr=False
     )
@@ -136,12 +141,17 @@ class Settings:
         return not self.local or any(o.startswith("https://") for o in self.origins)
 
     @property
+    def invite_only(self) -> bool:
+        return self.signup_mode == "invite" or (not self.signup_mode and self.hosted)
+
+    @property
     def db(self) -> Path | str:
         return self.database_url or self.data_dir / "demo.sqlite3"
 
 
 def console_emails(path: Path) -> frozenset[str]:
-    """Lower-cased addresses allowed to the console (AUTH_MODE=supabase); none without the file."""
+    """Lower-cased addresses in an `emails:` list file (the console allowlist, the pilot invite
+    list); none without the file."""
     if not path.is_file():
         return frozenset()
     data = yaml.safe_load(path.read_text()) or {}

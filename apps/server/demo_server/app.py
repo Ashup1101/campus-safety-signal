@@ -70,6 +70,9 @@ from demo_server.supabase_auth import Session, SessionError, Verifier
 # The web app runs on 3100 (3000 is often taken by other local projects).
 log = logging.getLogger(__name__)
 VERSION = os.environ.get("DEMO_VERSION") or "dev"  # deploys set the tag they shipped
+INVITE_ONLY = (
+    "This pilot is invite only. Ask the person who invited you to check your email address."
+)
 EXPIRY_CHECK_SECONDS = 30.0  # weather warnings: how often ended ones are closed
 
 
@@ -285,6 +288,7 @@ def create_app(
 
     supabase = settings.auth_mode == "supabase"
     console_list = console_emails(settings.console_allowlist) if supabase else frozenset()
+    pilot_list = console_emails(settings.pilot_invites) if settings.invite_only else frozenset()
     verifier = Verifier(settings.supabase_url, settings.supabase_jwt_secret) if supabase else None
     if verifier is not None:
         verifier.load()  # a wrong SUPABASE_URL stops start-up in plain words
@@ -488,6 +492,11 @@ def create_app(
         name = body.display_name.strip()
         if not name:
             raise HTTPException(400, "add a name (1 to 40 characters)")
+        if settings.invite_only and not (
+            session.email in pilot_list
+            or (body.role == "student" and store.invited(session.email, datetime.now(UTC)))
+        ):
+            raise HTTPException(403, INVITE_ONLY)
         account = Account(
             f"{body.role}_{secrets.token_hex(4)}", body.role, name, False, session.email, True
         )
