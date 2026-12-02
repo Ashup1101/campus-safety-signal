@@ -57,3 +57,72 @@ def test_bad_values_are_refused_by_name(domain: str, ip: str, word: str) -> None
 def test_a_missing_value_is_named() -> None:
     with pytest.raises(deploy.DeployError, match="no value for DOMAIN"):
         deploy.render("{{DOMAIN}} {{PORT}}", {"PORT": "1"})
+
+
+class FakeShell:
+    def __init__(self, fail_at: str | None = None) -> None:
+        self.commands: list[tuple[list[str], bytes | None]] = []
+        self.fail_at = fail_at
+
+    def __call__(self, command: list[str], stdin: bytes | None = None) -> int:
+        self.commands.append((command, stdin))
+        return 1 if self.fail_at and command[0] == self.fail_at else 0
+
+
+def test_deploy_copies_the_commit_and_bundle_then_restarts(tmp_path: Path) -> None:
+    shell = FakeShell()
+    bundle = tmp_path / "server-bundle-2026-12-01.tar.gz"
+    deploy.deploy_server("campus@203.0.113.7", bundle, "abc1234", shell, workdir=tmp_path)
+    programs = [c[0][0] for c in shell.commands]
+    assert programs == ["git", "scp", "scp", "ssh"]
+    assert shell.commands[2][0][-1] == "campus@203.0.113.7:/tmp/campus-safety-bundle.tar.gz"
+    script = (shell.commands[3][1] or b"").decode()
+    assert "echo 'abc1234' > app.new/VERSION" in script
+    assert "mv app app.old" in script and "systemctl restart campus-safety" in script
+
+
+def test_deploy_stops_at_the_first_failed_step(tmp_path: Path) -> None:
+    shell = FakeShell(fail_at="scp")
+    with pytest.raises(deploy.DeployError, match="stopped at: scp"):
+        deploy.deploy_server("h", tmp_path / "b.tar.gz", "abc", shell, workdir=tmp_path)
+    assert [c[0][0] for c in shell.commands] == ["git", "scp"]
+
+
+def test_deploy_needs_a_host_a_bundle_and_a_clean_commit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("DEPLOY_HOST", raising=False)
+    with pytest.raises(deploy.DeployError, match="DEPLOY_HOST is not set"):
+        deploy.setting("DEPLOY_HOST", None)
+    with pytest.raises(deploy.DeployError, match="make server-bundle"):
+        deploy.latest_bundle(tmp_path)
+    with pytest.raises(deploy.DeployError, match="commit your changes"):
+        deploy.clean_version(lambda cmd: " M app.py\n" if "status" in cmd else "abc")
+    assert deploy.clean_version(lambda cmd: "" if "status" in cmd else "abc1234\n") == "abc1234"
+    assert deploy.main(["server"]) == 1
+
+
+def test_deploy_check_reads_the_health_page() -> None:
+    health = (
+        b'{"ok": true, "version": "abc1234", "database": "postgres", "schema_version": 11,'
+        b' "auth": "supabase", "watcher": "on"}'
+    )
+    asked: list[str] = []
+
+    def fetch(url: str) -> bytes:
+        asked.append(url)
+        return health
+
+    words = deploy.deploy_check("campus-safety.example.org", fetch)
+    assert asked == ["https://campus-safety.example.org/api/health"]
+    assert words == (
+        "ok: version abc1234, database postgres (schema 11), sign-in supabase, watcher on"
+    )
+    with pytest.raises(deploy.DeployError, match="did not say ok"):
+        deploy.deploy_check("x.example.org", lambda _: b'{"ok": false}')
+
+    def down(_: str) -> bytes:
+        raise OSError("refused")
+
+    with pytest.raises(deploy.DeployError, match="no answer"):
+        deploy.deploy_check("x.example.org", down)

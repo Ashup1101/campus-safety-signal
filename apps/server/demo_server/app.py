@@ -69,7 +69,10 @@ from demo_server.supabase_auth import Session, SessionError, Verifier
 
 # The web app runs on 3100 (3000 is often taken by other local projects).
 log = logging.getLogger(__name__)
-VERSION = os.environ.get("DEMO_VERSION") or "dev"  # deploys set the tag they shipped
+_VERSION_FILE = Path(__file__).resolve().parents[3] / "VERSION"  # written by make deploy-server
+VERSION = os.environ.get("DEMO_VERSION") or (
+    _VERSION_FILE.read_text().strip() if _VERSION_FILE.is_file() else "dev"
+)
 INVITE_ONLY = (
     "This pilot is invite only. Ask the person who invited you to check your email address."
 )
