@@ -24,6 +24,8 @@ ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = Path(__file__).parent / "fixtures" / "official"
 FEED_URL = "https://alerts.example.edu/cap/atom.xml"
 VENDOR_URL = "https://api.example.edu/v1/alerts"
+WEATHER_URL = "https://alerts.example.edu/ipaws/feed"
+EMPTY_INDEX = '<feed xmlns="http://www.w3.org/2005/Atom"><id>x</id></feed>'
 HOOK_KEY = "made-up-example-hook-key"
 CAP_TEXT = "A tornado warning is in effect for Example County."
 HOOK_TEXT = "ESU Alert: Made-up webhook alert at Test Hall."
@@ -46,6 +48,7 @@ class FakeWeb:
         self.pages = {
             FEED_URL: [empty_feed, (FIXTURES / "atom_cap.xml").read_text()],
             VENDOR_URL: [vendor_base, json.dumps(vendor_new)],
+            WEATHER_URL: [EMPTY_INDEX],  # no warnings: weather has its own end-to-end test
         }
         self.calls: list[tuple[str, object]] = []
 
@@ -120,6 +123,7 @@ def test_example_campus_plugs_in_every_connector(
     options: dict[str, dict[str, Any]] = {
         "esu_cap_feed": poll,
         "esu_vendor": poll,
+        "esu_weather": poll,
         "esu_mail": {"client": imap, "sleep": sleep},
     }
     app = create_app(settings, source_options=options)
