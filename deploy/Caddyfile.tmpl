@@ -1,0 +1,12 @@
+# HTTPS front door on the VM (v23): automatic certificates for {{DOMAIN}}; WebSockets pass
+# through reverse_proxy as they are. Rendered by scripts/deploy.py.
+{{DOMAIN}} {
+	encode gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		-Server
+	}
+	reverse_proxy 127.0.0.1:{{PORT}}
+}

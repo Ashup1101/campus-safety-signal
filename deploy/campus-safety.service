@@ -1,0 +1,31 @@
+# The alert server on the VM (v23). Rendered by scripts/deploy.py: {{PORT}} is filled in.
+# Secrets come from /etc/campus-safety/env (root only, mode 600), written by `make deploy-secrets`.
+[Unit]
+Description=Campus Safety Signal alert server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=campus
+Group=campus
+WorkingDirectory=/opt/campus-safety/app
+EnvironmentFile=/etc/campus-safety/env
+Environment=PYTHONPATH=apps/server
+Environment=UV_FROZEN=1
+Environment=DEMO_HOST=127.0.0.1
+Environment=DEMO_PORT={{PORT}}
+Environment=DEMO_DATA_DIR=/opt/campus-safety/data
+Environment=DEMO_LAKE_URI=file:///opt/campus-safety/state/lake
+ExecStart=/home/campus/.local/bin/uv run --frozen --no-dev python -m demo_server serve
+Restart=on-failure
+RestartSec=5
+MemoryMax=600M
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/opt/campus-safety/state /home/campus/.cache
+
+[Install]
+WantedBy=multi-user.target
