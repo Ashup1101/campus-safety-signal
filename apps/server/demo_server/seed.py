@@ -75,6 +75,12 @@ def _port(value: str | None) -> int:
     return int(value)
 
 
+def _data(bundled: str, local: str) -> Path:
+    """A read-only data path: inside DEMO_DATA_DIR (bundle layout) when set, else the repo's."""
+    folder = os.environ.get("DEMO_DATA_DIR")
+    return Path(folder) / bundled if folder else ROOT / local
+
+
 @dataclass(frozen=True)
 class Settings:
     data_dir: Path = field(
@@ -86,13 +92,23 @@ class Settings:
     origins: tuple[str, ...] = field(
         default_factory=lambda: parse_origins(os.environ.get("DEMO_ORIGINS"))
     )
-    warehouse: Path = ROOT / "data" / "warehouse" / "warehouse.duckdb"
-    manual: Path = ROOT / "data" / "manual" / "demo_incidents.yaml"
+    # Read-only data. With DEMO_DATA_DIR (a hosted server's unpacked `make server-bundle`) it all
+    # comes from that folder; otherwise from the repo's data/ as on the Mac.
+    warehouse: Path = field(
+        default_factory=lambda: _data("warehouse.duckdb", "data/warehouse/warehouse.duckdb")
+    )
+    manual: Path = field(
+        default_factory=lambda: _data(
+            "manual/demo_incidents.yaml", "data/manual/demo_incidents.yaml"
+        )
+    )
     # Real past NWS warnings (alerts weather import-archive); default: beside `manual`.
     weather_replays: Path | None = None
-    tiles: Path = ROOT / "data" / "demo" / "tiles"
+    tiles: Path = field(default_factory=lambda: _data("tiles", "data/demo/tiles"))
     gaps: Path = ROOT / "configs" / "gaps.yaml"
-    rag_index: Path = ROOT / "data" / "rag" / "index.duckdb"
+    rag_index: Path = field(
+        default_factory=lambda: _data("rag/index.duckdb", "data/rag/index.duckdb")
+    )
     lake_uri: str = (ROOT / "data" / "lake").as_uri()
     live_feed: bool = False
     # The campus and its alert sources (configs/campus.yaml unless CAMPUS_CONFIG names another).
