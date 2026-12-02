@@ -302,3 +302,11 @@ export function alertSourceWords(row: AlertSourceRow): { kind: string; why: stri
   if (row.last_error) return { kind, why: SOURCE_ERRORS[row.last_error] ?? "the last check failed" };
   return { kind, why: null };
 }
+
+// The latency board's alert name: a weather warning shows its event and how it ended (v22).
+export function alertName(row: { event?: string | null; status: string }, fallback: string): string {
+  if (!row.event) return fallback;
+  const status = row.status.toLowerCase();
+  const ended = status === "expired" ? " · Expired" : status === "cancel" ? " · Cancelled" : "";
+  return `${row.event}${ended}`;
+}

@@ -1200,14 +1200,14 @@ class Store:
             """
             select a.id, a.thread_id, a.kind, a.verification, a.status, a.official_at,
                    a.received_at, min(case when d.client = 'web' then d.shown_at end),
-                   min(case when d.client = 'ios' then d.shown_at end)
+                   min(case when d.client = 'ios' then d.shown_at end), a.event
             from alerts a left join deliveries d on d.alert_id = a.id
-            group by a.id order by a.received_at desc limit ?
+            group by a.id, a.event order by a.received_at desc limit ?
             """,
             (limit,),
         )
         keys = ["id", "thread_id", "kind", "verification", "status", "official_at"]
-        keys += ["received_at", "web_at", "ios_at"]
+        keys += ["received_at", "web_at", "ios_at", "event"]
         return [dict(zip(keys, row, strict=True)) for row in rows]
 
     @_locked

@@ -2,13 +2,14 @@
 
 import { ClipboardCheck, ExternalLink, HeartHandshake, History, ShieldAlert, ShieldCheck, X } from "lucide-react";
 import type { ReactNode } from "react";
-import { color, tokens } from "@/lib/client";
+import { color, tokens, useCampus } from "@/lib/client";
 import {
   areaSketch,
   areaStreets,
   checkInText,
   clockTime,
   toneOf,
+  weatherWords,
   type Alert,
   type AlertThread,
   type CheckIn,
@@ -42,15 +43,19 @@ export function ThreadCard({
   children?: ReactNode;
 }) {
   const { latest, closed, live, tone } = thread;
+  const campus = useCampus();
+  const weather = weatherWords(thread, campus.timezone); // null unless a weather warning
   // Live: the source's own tone (red only for a live official alert). Closed: calm all-clear.
   // Quiet for 6 h without an all-clear: grey, never claiming it is over.
   const look: Tone = closed ? "normal" : live ? tone : "reconstruction";
   const shown = palette(look, dark);
-  const name = tokens.alert[tone].label;
+  const name = weather?.title ?? tokens.alert[tone].label;
   const label = closed
-    ? tone === "normal"
-      ? name
-      : `${name} · All clear`
+    ? weather
+      ? `${name} · ${weather.ended ?? "All clear"}`
+      : tone === "normal"
+        ? name
+        : `${name} · All clear`
     : live
       ? name
       : `${name} · No update for 6 h`;
@@ -72,6 +77,11 @@ export function ThreadCard({
         )}
         <span className="numerals ml-auto font-normal text-muted-foreground">{clockTime(latest.received_at)}</span>
       </div>
+      {weather && (weather.until || weather.from) && (
+        <p className="mb-1 text-xs text-muted-foreground">
+          {[closed ? null : weather.until, weather.from].filter(Boolean).join(" · ")}
+        </p>
+      )}
       <p className="text-base font-medium leading-snug">{latest.text}</p>
       <div className="numerals mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
         <span>
