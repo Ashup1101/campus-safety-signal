@@ -65,3 +65,24 @@ def test_deleting_an_account_removes_its_comments_and_reports(tmp_path: Path) ->
     db.delete_account(sam)
     assert db.comment(own) is None
     assert db.report_comment(other, "student_alex", NOW) == 1  # Sam's report went with Sam
+
+
+def test_comments_go_24_hours_after_the_alert_closes(tmp_path: Path) -> None:
+    from campus_safety.official.alerts import OfficialAlert
+
+    db = store(tmp_path)
+
+    def alert(status: str) -> OfficialAlert:
+        return OfficialAlert("feed", "web_page", "DRILL: Made-up.", "drill", None, status)
+
+    db.add_alert("a1", alert("Severe"), NOW, "t1")
+    db.add_alert("a2", alert("Normal"), NOW + timedelta(minutes=30), "t1")  # IU's all-clear
+    db.add_alert("a3", alert("Severe"), NOW + timedelta(hours=20), "t2")  # still live
+    old = db.add_comment("t1", "student_sam", "Made-up", "visible", True, NOW)
+    db.report_comment(old, "student_alex", NOW)
+    db.set_comments_open("t1", False)
+    live = db.add_comment("t2", "student_sam", "Made-up live", "visible", True, NOW)
+    assert db.expire_comments(NOW + timedelta(hours=24), 24) == 0  # 23.5 h after the all-clear
+    assert db.expire_comments(NOW + timedelta(hours=25), 24) == 1
+    assert db.comment(old) is None and db.comments_open("t1")  # flag gone: default again
+    assert db.comment(live) is not None

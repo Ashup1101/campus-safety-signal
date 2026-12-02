@@ -56,6 +56,7 @@ class Scheduler:
         self.names, self.calendar, self.now = names, calendar, now
         self.local = local  # the campus's wall clock
         self.notes_expiry_hours = 24  # configs/notes.yaml expiry_hours (set by the app)
+        self.comments_expiry_hours = 24  # configs/notes.yaml comments.expiry_hours (set by the app)
 
     def _unsubscribable(self, account_id: str, kind: str, draft: Draft) -> Draft:
         """Self-created accounts get a one-click unsubscribe link in every message."""
@@ -181,6 +182,7 @@ class Scheduler:
         expired = self.store.expire_notes(datetime.now(UTC), self.notes_expiry_hours)
         if expired:
             log.info("scheduler: %d community notes expired", expired)
+        self.store.expire_comments(datetime.now(UTC), self.comments_expiry_hours)
         old = self.store.expire_feedback(datetime.now(UTC))
         if old:
             log.info("scheduler: %d feedback entries past 90 days deleted", old)

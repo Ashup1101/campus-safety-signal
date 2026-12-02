@@ -822,6 +822,28 @@ class Store:
         return int(count) if added else None
 
     @_locked
+    def expire_comments(self, now: datetime, hours: int) -> int:
+        """Delete every comment (reports go with them) and the open/closed flag of each alert that
+        closed more than `hours` ago: IU's all-clear, or gone quiet (THREAD_GAP). Nothing kept."""
+        threads = [r[0] for r in self._db.execute("select distinct thread_id from comments")]
+        threads += [r[0] for r in self._db.execute("select thread_id from thread_comment_state")]
+        deleted = 0
+        for thread_id in dict.fromkeys(threads):
+            info = self.thread_info(thread_id)
+            closed = info and (info["closed_at"] or info["last_at"] + THREAD_GAP)
+            if info is None or (closed and now - closed > timedelta(hours=hours)):
+                with self._db:
+                    deleted += int(
+                        self._db.execute(
+                            "delete from comments where thread_id = ?", (thread_id,)
+                        ).rowcount
+                    )
+                    self._db.execute(
+                        "delete from thread_comment_state where thread_id = ?", (thread_id,)
+                    )
+        return deleted
+
+    @_locked
     def comments_open(self, thread_id: str) -> bool:
         row = self._db.execute(
             "select open from thread_comment_state where thread_id = ?", (thread_id,)
