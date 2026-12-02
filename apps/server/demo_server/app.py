@@ -62,7 +62,7 @@ from demo_server.email_channel import EmailChannel, EmailSettings
 from demo_server.hub import Clock, Hub
 from demo_server.mailbox import MailboxChannel
 from demo_server.scheduler import Scheduler
-from demo_server.seed import Settings, console_emails, seed
+from demo_server.seed import HOSTED_NEEDS, Settings, SettingsError, console_emails, seed
 from demo_server.sources import DrillSource, ReplaySource, load_replays, load_weather_replays
 from demo_server.store import NOTIFICATION_KINDS, Account, Store, Zone
 from demo_server.supabase_auth import Session, SessionError, Verifier
@@ -167,6 +167,8 @@ def create_app(
     """The demo app. source_options passes extra constructor arguments to configured alert
     sources by name (tests inject fake fetchers and mail clients this way)."""
     settings = settings or Settings()
+    if settings.hosted and (settings.auth_mode != "supabase" or not settings.database_url):
+        raise SettingsError(HOSTED_NEEDS)
     store = Store(settings.db)
     geojson = activity.load_segments(settings.warehouse)  # one read: names and levels agree
     seed(store, settings, geojson=geojson)
@@ -354,6 +356,8 @@ def create_app(
             store.auth_deletion_failed(user_id, type(exc).__name__)
 
     def demo_only() -> None:
+        if settings.hosted:  # demo logins do not exist on the internet
+            raise HTTPException(404, "Not Found")
         if supabase:
             raise HTTPException(403, "sign in with the link Supabase emails you")
 

@@ -56,11 +56,11 @@ def test_only_listed_sites_may_call_the_server(tmp_path: Path) -> None:
         warehouse=tmp_path / "n.duckdb",
         tiles=tmp_path / "t",
         manual=tmp_path / "none.yaml",
-        origins=("https://console.example.org",),
+        origins=("http://localhost:3200",),  # an https site makes it hosted (test_hosted_start)
     )
     with TestClient(create_app(settings)) as client:
         ask = {"Access-Control-Request-Method": "GET"}
-        ok = client.options("/api/campus", headers={"Origin": "https://console.example.org", **ask})
+        ok = client.options("/api/campus", headers={"Origin": "http://localhost:3200", **ask})
         other = client.options("/api/campus", headers={"Origin": "http://localhost:3100", **ask})
-    assert ok.headers.get("access-control-allow-origin") == "https://console.example.org"
+    assert ok.headers.get("access-control-allow-origin") == "http://localhost:3200"
     assert "access-control-allow-origin" not in other.headers
