@@ -64,3 +64,41 @@ def test_only_listed_sites_may_call_the_server(tmp_path: Path) -> None:
         other = client.options("/api/campus", headers={"Origin": "http://localhost:3100", **ask})
     assert ok.headers.get("access-control-allow-origin") == "http://localhost:3200"
     assert "access-control-allow-origin" not in other.headers
+
+
+def test_a_bundle_folder_holds_every_read_only_path(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DEMO_DATA_DIR", str(tmp_path))
+    settings = Settings()
+    assert settings.warehouse == tmp_path / "warehouse.duckdb"
+    assert settings.tiles == tmp_path / "tiles"
+    assert settings.manual == tmp_path / "manual" / "demo_incidents.yaml"
+    assert settings.rag_index == tmp_path / "rag" / "index.duckdb"
+
+
+def test_tiles_and_replays_come_from_the_bundle_folder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "tiles").mkdir()
+    (tmp_path / "tiles" / "bloomington.pmtiles").write_bytes(b"made-up tiles")
+    (tmp_path / "manual").mkdir()
+    (tmp_path / "manual" / "demo_incidents.yaml").write_text(
+        "incidents:\n  - id: night\n    title: Made-up\n    summary: Made-up.\n"
+        "    occurred_at: 2026-10-04T01:30:00\n    category: theft\n    segments: []\n"
+        "    alerts:\n      - {sent_at: 2026-10-04T01:31:00, status: Severe, text: Made-up.}\n"
+    )
+    monkeypatch.setenv("DEMO_DATA_DIR", str(tmp_path))
+    with TestClient(create_app(Settings())) as client:
+        assert client.get("/tiles/bloomington.pmtiles").content == b"made-up tiles"
+        token = client.post("/api/login", json={"account_id": "console"}).json()["token"]
+        rows = client.get("/api/replays", headers={"Authorization": f"Bearer {token}"}).json()
+    assert [r["id"] for r in rows] == ["night"]
+
+
+def test_missing_bundle_tiles_still_answer_404(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DEMO_DATA_DIR", str(tmp_path))
+    with TestClient(create_app(Settings())) as client:
+        assert client.get("/tiles/bloomington.pmtiles").status_code == 404
