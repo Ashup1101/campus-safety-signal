@@ -20,6 +20,8 @@ RULES: dict[str, tuple[int, float]] = {
     "invites:account": (10, 3600.0),
     "signin": (10, 3600.0),
     "hooks": (60, 60.0),
+    "comments": (30, 600.0),
+    "comments:account": (10, 600.0),
 }
 
 

@@ -538,6 +538,18 @@ class Hub:
             for peers in self._peers.values():
                 peers.discard(peer)
 
+    async def comment_event(self, thread_id: str, message: dict[str, Any], test_only: bool) -> None:
+        """A live comment, a hidden one or closed comments, to everyone who can see the alert
+        (test accounts only for drills and replays). Never pushed: only open screens get it."""
+        peers = [
+            peer
+            for account_id, peers in self._peers.items()
+            if not test_only
+            or (self._accounts.get(account_id) and self._accounts[account_id].is_test)
+            for peer in list(peers)
+        ]
+        await asyncio.gather(*(self._safe(p, message) for p in peers))
+
     async def notes_changed(self, thread_id: str) -> None:
         """Every open screen refetches the thread's notes (the message carries no note)."""
         info = self.store.thread_info(thread_id) if thread_id != "*" else None

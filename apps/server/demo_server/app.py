@@ -41,6 +41,7 @@ from demo_server import (
     activity,
     ask,
     auth,
+    comments_api,
     consents,
     console_api,
     errors,
@@ -406,15 +407,25 @@ def create_app(
     push_api.register(app, current, store)
     hooks.register(app, webhooks)
     app.state.sessions = sessions.register(app, current, store, hub, console)
+    notes_settings = notes_config.load()
     notes_api.register(
         app,
         current,
         console,
         store,
         geojson,
-        notes_config.load(),
+        notes_settings,
         lambda: "event_night" in hub.clock.windows(),
         hub.notes_changed,
+    )
+    comments_api.register(
+        app,
+        current,
+        store,
+        geojson,
+        notes_settings,
+        lambda: "event_night" in hub.clock.windows(),
+        hub.comment_event,
     )
 
     @app.get("/api/data-updated")
