@@ -49,6 +49,11 @@ cd /opt/campus-safety
 rm -rf app.new data.new && mkdir app.new data.new
 tar -xzf /tmp/campus-safety-app.tar.gz -C app.new
 tar -xzf /tmp/campus-safety-bundle.tar.gz -C data.new --strip-components=1
+for f in console_allowlist.yaml pilot_invites.yaml; do
+  if [ -f "/tmp/campus-safety-$f" ]; then
+    install -m 640 "/tmp/campus-safety-$f" "app.new/configs/$f" && rm -f "/tmp/campus-safety-$f"
+  fi
+done
 echo '{version}' > app.new/VERSION
 chown -R campus:campus app.new data.new
 rm -rf app.old data.old
@@ -125,6 +130,16 @@ def _git(command: list[str]) -> str:
     return subprocess.run(command, check=True, capture_output=True, text=True).stdout  # noqa: S603
 
 
+# The people lists live only on the Mac (the invite list is gitignored; the console allowlist is
+# empty in git): a deploy copies the local copies next to the app.
+PEOPLE_LISTS = ("console_allowlist.yaml", "pilot_invites.yaml")
+
+
+def local_lists(folder: Path | None = None) -> list[Path]:
+    found = folder or ROOT / "configs"
+    return [found / name for name in PEOPLE_LISTS if (found / name).is_file()]
+
+
 def deploy_server(
     host: str,
     bundle: Path,
@@ -139,6 +154,10 @@ def deploy_server(
             (["git", "archive", "--format=tar.gz", "-o", str(app), "HEAD"], None),
             (["scp", "-q", str(app), f"{host}:/tmp/campus-safety-app.tar.gz"], None),
             (["scp", "-q", str(bundle), f"{host}:/tmp/campus-safety-bundle.tar.gz"], None),
+            *(
+                (["scp", "-q", str(path), f"{host}:/tmp/campus-safety-{path.name}"], None)
+                for path in local_lists()
+            ),
             (["ssh", host, "sudo bash -s"], REMOTE_UPDATE.format(version=version).encode()),
         ]
         for command, stdin in steps:

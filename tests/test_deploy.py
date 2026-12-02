@@ -92,9 +92,11 @@ def test_deploy_copies_the_commit_and_bundle_then_restarts(tmp_path: Path) -> No
     bundle = tmp_path / "server-bundle-2026-12-01.tar.gz"
     deploy.deploy_server("campus@203.0.113.7", bundle, "abc1234", shell, workdir=tmp_path)
     programs = [c[0][0] for c in shell.commands]
-    assert programs == ["git", "scp", "scp", "ssh"]
+    lists = len(deploy.local_lists())  # the owner's local people lists, when present
+    assert programs == ["git", "scp", "scp", *["scp"] * lists, "ssh"]
     assert shell.commands[2][0][-1] == "campus@203.0.113.7:/tmp/campus-safety-bundle.tar.gz"
-    script = (shell.commands[3][1] or b"").decode()
+    script = (shell.commands[-1][1] or b"").decode()
+    assert 'install -m 640 "/tmp/campus-safety-$f" "app.new/configs/$f"' in script
     assert "echo 'abc1234' > app.new/VERSION" in script
     assert "mv app app.old" in script and "systemctl restart campus-safety" in script
 
@@ -198,3 +200,9 @@ def test_off_and_on_only_stop_and_start_the_service(monkeypatch: pytest.MonkeyPa
     assert deploy.main(["off"]) == 1  # no host: nothing is run
     with pytest.raises(deploy.DeployError, match="could not switch the server on"):
         deploy.switch("h", "on", FakeShell(fail_at="ssh"))
+
+
+def test_the_people_lists_are_found_when_present(tmp_path: Path) -> None:
+    assert deploy.local_lists(tmp_path) == []
+    (tmp_path / "pilot_invites.yaml").write_text("emails: []\n")
+    assert [p.name for p in deploy.local_lists(tmp_path)] == ["pilot_invites.yaml"]
