@@ -6,6 +6,9 @@ step of README "Run it hosted".
 - `server` (make deploy-server): this commit's tracked files plus the newest server bundle, copied
   over SSH to DEPLOY_HOST; the previous copy is kept for a rollback; the service restarts.
 - `check` (make deploy-check): reads https://DEPLOY_DOMAIN/api/health; exit 1 unless it is ok.
+- `secrets` (make deploy-secrets): the allowlisted names from the local .env, plus the hosted
+  settings, into /etc/campus-safety/env on the VM (root only, mode 600) through SSH's stdin.
+  Values never appear in commands, output or logs; only names are printed.
 
 Values are never secrets; secrets go only through `deploy-secrets` (Task 10).
 """
@@ -122,7 +125,7 @@ def deploy_server(
     host: str,
     bundle: Path,
     version: str,
-    runner: Runner = run,
+    runner: Runner | None = None,
     workdir: Path | None = None,
 ) -> None:
     """Copy this commit and the bundle to the VM, swap them in, restart; stops at a failed step."""
@@ -135,7 +138,7 @@ def deploy_server(
             (["ssh", host, "sudo bash -s"], REMOTE_UPDATE.format(version=version).encode()),
         ]
         for command, stdin in steps:
-            if runner(command, stdin) != 0:
+            if (runner or run)(command, stdin) != 0:
                 raise DeployError(f"stopped at: {' '.join(command[:2])}")
 
 
@@ -161,6 +164,65 @@ def deploy_check(domain: str, fetch: Fetch | None = None) -> str:
     )
 
 
+# Copied from the local .env when set; nothing else is ever sent.
+SECRET_NAMES = (
+    "DEMO_DATABASE_URL",
+    "SUPABASE_URL",
+    "SUPABASE_SERVICE_ROLE_KEY",
+    "SUPABASE_JWT_SECRET",
+    "EXPO_ACCESS_TOKEN",
+    "SMTP_HOST",
+    "SMTP_PORT",
+    "SMTP_USERNAME",
+    "SMTP_PASSWORD",
+    "EMAIL_FROM",
+)
+REQUIRED = ("DEMO_DATABASE_URL", "SUPABASE_URL")
+
+
+def read_dotenv(path: Path) -> dict[str, str]:
+    """KEY=value lines (never sourced or executed); quotes around a value are removed."""
+    found: dict[str, str] = {}
+    if path.is_file():
+        for line in path.read_text().splitlines():
+            name, sep, value = line.partition("=")
+            name, value = name.strip(), value.strip().strip("\"'")
+            if sep and name and not name.startswith("#") and value:
+                found[name] = value
+    return found
+
+
+def _quoted(value: str) -> str:
+    if "\n" in value or "\r" in value:
+        raise DeployError("a value has a line break; fix it in .env")
+    if re.fullmatch(r"[A-Za-z0-9_./:@%+=,-]*", value):
+        return value
+    return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def env_file(dotenv: Mapping[str, str], origins: str) -> tuple[str, list[str], list[str]]:
+    """The VM's env file text, the names in it, and the optional names left out."""
+    missing = [name for name in REQUIRED if not dotenv.get(name)]
+    if missing:
+        raise DeployError(f"set {', '.join(missing)} in .env first")
+    hosted = {
+        "AUTH_MODE": "supabase",
+        "SIGNUP_MODE": "invite",
+        "PUSH_MODE": "expo",
+        "DEMO_ORIGINS": origins,
+    }
+    chosen = {**hosted, **{n: dotenv[n] for n in SECRET_NAMES if dotenv.get(n)}}
+    text = "".join(f"{name}={_quoted(value)}\n" for name, value in chosen.items())
+    left_out = [n for n in SECRET_NAMES if not dotenv.get(n)]
+    return text, list(chosen), left_out
+
+
+def deploy_secrets(host: str, text: str, runner: Runner | None = None) -> None:
+    command = ["ssh", host, "sudo install -m 600 -o root -g root /dev/stdin /etc/campus-safety/env"]
+    if (runner or run)(command, text.encode()) != 0:
+        raise DeployError("could not write the env file on the VM")
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="deploy", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -171,6 +233,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     server.add_argument("--host", help="SSH target (default DEPLOY_HOST)")
     check = commands.add_parser("check", help="read the hosted health page")
     check.add_argument("--domain", help="hostname (default DEPLOY_DOMAIN)")
+    secrets = commands.add_parser("secrets", help="allowlisted .env names -> the VM's env file")
+    secrets.add_argument("--host", help="SSH target (default DEPLOY_HOST)")
+    secrets.add_argument("--origins", help="the website's https origin (default HOSTED_ORIGINS)")
     args = parser.parse_args(argv)
     try:
         if args.command == "render":
@@ -183,6 +248,17 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"deployed {version}: now run make deploy-check")
         elif args.command == "check":
             print(deploy_check(setting("DEPLOY_DOMAIN", args.domain)))
+        elif args.command == "secrets":
+            host = setting("DEPLOY_HOST", args.host)
+            origins = setting("HOSTED_ORIGINS", args.origins)
+            text, names, left_out = env_file(read_dotenv(ROOT / ".env"), origins)
+            deploy_secrets(host, text)
+            print(f"wrote {len(names)} settings to the VM: {', '.join(names)}")
+            if left_out:
+                print(f"not set in .env (optional): {', '.join(left_out)}")
+            print(
+                "restart to use them: make deploy-server, or sudo systemctl restart campus-safety"
+            )
     except DeployError as e:
         print(f"not done: {e}", file=sys.stderr)
         return 1

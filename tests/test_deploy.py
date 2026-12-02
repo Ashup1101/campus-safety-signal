@@ -18,6 +18,16 @@ spec.loader.exec_module(deploy)
 VALUES = {"DOMAIN": "campus-safety.example.org", "OWNER_IP": "203.0.113.7", "PORT": "8100"}
 
 
+@pytest.fixture(autouse=True)
+def no_real_commands(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every test here uses a fake shell; a real ssh, scp or git call fails the test."""
+
+    def forbidden(command: list[str], stdin: bytes | None = None) -> int:
+        raise AssertionError(f"a test tried to run {command[0]} for real")
+
+    monkeypatch.setattr(deploy, "run", forbidden)
+
+
 def test_the_vm_files_render_with_sample_values(tmp_path: Path) -> None:
     written = {p.name: p.read_text() for p in deploy.render_vm(VALUES, tmp_path)}
     assert set(written) == {"setup.sh", "campus-safety.service", "Caddyfile"}
@@ -126,3 +136,42 @@ def test_deploy_check_reads_the_health_page() -> None:
 
     with pytest.raises(deploy.DeployError, match="no answer"):
         deploy.deploy_check("x.example.org", down)
+
+
+DOTENV = {
+    "DEMO_DATABASE_URL": "postgresql://made:up-pass@db.example.test:5432/postgres",
+    "SUPABASE_URL": "https://made-up.supabase.test",
+    "SUPABASE_SERVICE_ROLE_KEY": "made-up-service-key",
+    "GEMINI_API_KEY": "made-up-model-key",  # not on the list: never sent
+    "SMTP_PASSWORD": 'made "up" pass',
+}
+
+
+def test_only_listed_names_go_to_the_vm_and_values_are_never_printed(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    text, names, left_out = deploy.env_file(DOTENV, "https://console.example.org")
+    assert names[:4] == ["AUTH_MODE", "SIGNUP_MODE", "PUSH_MODE", "DEMO_ORIGINS"]
+    assert "GEMINI_API_KEY" not in text and "made-up-model-key" not in text
+    assert 'SMTP_PASSWORD="made \\"up\\" pass"\n' in text
+    assert "EXPO_ACCESS_TOKEN" in left_out
+    shell = FakeShell()
+    deploy.deploy_secrets("campus@203.0.113.7", text, shell)
+    ((command, stdin),) = shell.commands
+    assert "made-up-service-key" not in " ".join(command)  # values only through stdin
+    assert stdin is not None and b"made-up-service-key" in stdin
+    assert "install -m 600 -o root -g root /dev/stdin /etc/campus-safety/env" in command[-1]
+    (tmp_path / ".env").write_text("".join(f"{k}={v}\n" for k, v in DOTENV.items()))
+    monkeypatch.setattr(deploy, "ROOT", tmp_path)
+    monkeypatch.setattr(deploy, "run", FakeShell())
+    monkeypatch.setenv("DEPLOY_HOST", "campus@203.0.113.7")
+    monkeypatch.setenv("HOSTED_ORIGINS", "https://console.example.org")
+    assert deploy.main(["secrets"]) == 0
+    printed = capsys.readouterr().out
+    assert "SUPABASE_SERVICE_ROLE_KEY" in printed
+    assert all(v not in printed for v in DOTENV.values())
+
+
+def test_secrets_need_the_database_and_supabase() -> None:
+    with pytest.raises(deploy.DeployError, match="set DEMO_DATABASE_URL, SUPABASE_URL"):
+        deploy.env_file({}, "https://console.example.org")

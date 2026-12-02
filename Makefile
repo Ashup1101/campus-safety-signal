@@ -1,4 +1,4 @@
-.PHONY: deploy-server deploy-check server-bundle install lint format typecheck test audit check backup schedule unschedule db-migrate db-check auth-check \
+.PHONY: deploy-server deploy-secrets deploy-check server-bundle install lint format typecheck test audit check backup schedule unschedule db-migrate db-check auth-check \
 	infra-check infra-plan infra-apply lambda-package cloud-off cloud-on transform demo-seed demo-drill demo-all-clear demo-replay \
 	demo-assets demo demo-rehearsal demo-stop demo-record demo-walk demo-walk-home apps-check
 
@@ -171,6 +171,9 @@ demo:
 # all-clear. Prints pass/fail per beat; exit 1 on any failure (also runs in CI as a test).
 deploy-server:  ## this commit + the newest bundle to DEPLOY_HOST over SSH, then restart (v23)
 	uv run python scripts/deploy.py server
+
+deploy-secrets:  ## allowlisted .env names -> the VM's root-only env file; prints names only
+	uv run python scripts/deploy.py secrets
 
 deploy-check:  ## the hosted server's public health page (DEPLOY_DOMAIN)
 	uv run python scripts/deploy.py check
