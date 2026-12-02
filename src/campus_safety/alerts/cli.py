@@ -20,9 +20,10 @@ from campus_safety import events as calendar_events
 from campus_safety.alerts import directory, events, followups, publish, snapshots
 from campus_safety.alerts.ledger import LakeLedger, publish_key
 from campus_safety.alerts.rules import Incident, decide
+from campus_safety.lake import bronze
 from campus_safety.lake.storage import LakeConfigError, open_lake
-from campus_safety.official import campus, look, registry
-from campus_safety.official.common import error_kind
+from campus_safety.official import campus, look, registry, weather, weather_archive
+from campus_safety.official.common import LayoutError, error_kind
 from campus_safety.official.ipaws import IpawsSource
 
 log = logging.getLogger("alerts")
@@ -252,6 +253,60 @@ async def _fetch_once(config: campus.CampusConfig, name: str, env: Mapping[str, 
     return 0
 
 
+def import_archive(
+    source: Path,
+    out: Path,
+    since: datetime | None,
+    limit: int | None,
+    config_path: Path,
+    env: Mapping[str, str] = os.environ,
+) -> int:
+    """Saved OpenFEMA IPAWS archive JSON (data/manual/fema/*.json) -> demo weather replays, through
+    the live feed's parser, policy and area check. Prints counts only, never alert text."""
+    config = campus.load(config_path)
+    wx = next((s for s in config.alert_sources if s.kind == "ipaws"), None)
+    if wx is None:
+        print("no ipaws source in the campus config: nothing to match warnings against")
+        return 1
+    files = sorted(source.glob("*.json")) if source.is_dir() else [source]
+    files = [f for f in files if f.is_file()]
+    if not files:
+        print(f"no saved archive files in {source}: save the OpenFEMA JSON there first")
+        return 1
+    lake = open_lake(env["LAKE_URI"]) if env.get("LAKE_URI") else None
+    messages: list[str] = []
+    for path in files:
+        body = path.read_bytes()
+        try:
+            messages += weather_archive.cap_messages(body)
+        except LayoutError as e:
+            print(f"{path.name}: {e}")
+            return 1
+        if lake is not None:  # the saved file is the raw page: keep it like any other fetch
+            bronze.write(
+                lake,
+                source=weather_archive.SOURCE,
+                body=body,
+                url=path.resolve().as_uri(),
+                fetched_at=datetime.fromtimestamp(path.stat().st_mtime, UTC),
+                http_status=None,
+                run_id=bronze.new_run_id(),
+                ext="json",
+            )
+    if since is not None and since.tzinfo is None:
+        since = since.replace(tzinfo=UTC)
+    codes = frozenset(wx.params.get("event_codes", weather.DEFAULT_EVENT_CODES))
+    counties = frozenset(wx.params["county_codes"])
+    kept, counts = weather_archive.select(messages, counties, config.map.service_area, codes, since)
+    replays = weather_archive.group(kept)
+    replays = replays[:limit] if limit else replays
+    weather_archive.write(replays, out)
+    print(f"read {len(messages)} messages from {len(files)} files; wrote {len(replays)} warnings")
+    skipped = ", ".join(f"{k} {v}" for k, v in sorted(counts.items()) if k != "kept")
+    print(f"skipped: {skipped or 'none'}")
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="alerts", description=__doc__)
     parser.add_argument("--warehouse", type=Path, default=WAREHOUSE)
@@ -267,9 +322,21 @@ def main(argv: Sequence[str] | None = None) -> int:
     check = checks.add_parser("check", help="validate config, list sources, name missing secrets")
     check.add_argument("--config", type=Path, default=campus.CONFIG)
     check.add_argument("--fetch-once", metavar="NAME", help="read one source once, send nothing")
+    wx = commands.add_parser("weather", help="weather warnings (v22)")
+    wx_actions = wx.add_subparsers(dest="action", required=True)
+    archive = wx_actions.add_parser(
+        "import-archive", help="saved OpenFEMA IPAWS archive JSON -> demo weather replays"
+    )
+    archive.add_argument("--from", dest="source", type=Path, default=weather_archive.MANUAL_DIR)
+    archive.add_argument("--out", type=Path, default=weather_archive.OUT)
+    archive.add_argument("--since", type=datetime.fromisoformat, default=None, help="YYYY-MM-DD")
+    archive.add_argument("--limit", type=int, default=None, help="at most this many warnings")
+    archive.add_argument("--config", type=Path, default=campus.CONFIG)
     args = parser.parse_args(argv)
     if args.command == "sources":
         return sources_check(args.config, args.fetch_once)
+    if args.command == "weather":
+        return import_archive(args.source, args.out, args.since, args.limit, args.config)
     since = args.since or datetime.now(UTC)
     if since.tzinfo is None:
         since = since.replace(tzinfo=UTC)
