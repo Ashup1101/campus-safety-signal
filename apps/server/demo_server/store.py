@@ -1315,6 +1315,17 @@ class Store:
         return int(row[0])
 
     @_locked
+    def invited(self, student_email: str, now: datetime) -> bool:
+        """A parent's invite to this email is waiting (not expired, not answered)."""
+        since = (now - INVITE_LIFETIME).isoformat()
+        row = self._db.execute(
+            "select 1 from invites where student_email = ? and status = 'pending'"
+            " and created_at >= ? limit 1",
+            (student_email.strip().lower(), since),
+        ).fetchone()
+        return row is not None
+
+    @_locked
     def invites(self, account: "Account", now: datetime) -> list[dict[str, Any]]:
         """Students see invites to their email; parents see the ones they sent. Expired pending
         invites (older than 7 days) are not shown."""

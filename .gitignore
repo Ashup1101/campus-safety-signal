@@ -67,3 +67,5 @@ dbt/target/
 dbt/logs/
 dbt/dbt_packages/
 sprints/
+# Pilot invite list (v23): testers' emails, local only
+configs/pilot_invites.yaml
