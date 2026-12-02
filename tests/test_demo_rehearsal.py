@@ -12,5 +12,5 @@ def test_every_demo_beat_passes(tmp_path: Path) -> None:
     rehearsal = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(rehearsal)
     beats = rehearsal.rehearse(tmp_path)
-    assert len(beats) == 6
+    assert len(beats) == 9  # six demo beats and three weather beats
     assert [name for name, ok in beats if not ok] == []
