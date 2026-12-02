@@ -1,4 +1,4 @@
-.PHONY: deploy-server deploy-secrets deploy-check server-bundle install lint format typecheck test audit check backup schedule unschedule db-migrate db-check auth-check \
+.PHONY: deploy-server deploy-secrets deploy-check hosted-off hosted-on server-bundle install lint format typecheck test audit check backup schedule unschedule db-migrate db-check auth-check \
 	infra-check infra-plan infra-apply lambda-package cloud-off cloud-on transform demo-seed demo-drill demo-all-clear demo-replay \
 	demo-assets demo demo-rehearsal demo-stop demo-record demo-walk demo-walk-home apps-check
 
@@ -174,6 +174,12 @@ deploy-server:  ## this commit + the newest bundle to DEPLOY_HOST over SSH, then
 
 deploy-secrets:  ## allowlisted .env names -> the VM's root-only env file; prints names only
 	uv run python scripts/deploy.py secrets
+
+hosted-off:  ## stop the hosted alert service (credit guard); data and the VM stay
+	uv run python scripts/deploy.py off
+
+hosted-on:  ## start it again
+	uv run python scripts/deploy.py on
 
 deploy-check:  ## the hosted server's public health page (DEPLOY_DOMAIN)
 	uv run python scripts/deploy.py check

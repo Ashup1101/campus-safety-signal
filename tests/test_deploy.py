@@ -175,3 +175,18 @@ def test_only_listed_names_go_to_the_vm_and_values_are_never_printed(
 def test_secrets_need_the_database_and_supabase() -> None:
     with pytest.raises(deploy.DeployError, match="set DEMO_DATABASE_URL, SUPABASE_URL"):
         deploy.env_file({}, "https://console.example.org")
+
+
+def test_off_and_on_only_stop_and_start_the_service(monkeypatch: pytest.MonkeyPatch) -> None:
+    shell = FakeShell()
+    deploy.switch("campus@203.0.113.7", "off", shell)
+    deploy.switch("campus@203.0.113.7", "on", shell)
+    (off, _), (on, _) = shell.commands
+    assert off[:2] == ["ssh", "campus@203.0.113.7"] and "disable --now campus-safety" in off[2]
+    assert "enable --now campus-safety" in on[2]
+    for command in (off[2], on[2]):
+        assert not any(word in command for word in ("rm ", "drop", "delete", "terminate"))
+    monkeypatch.delenv("DEPLOY_HOST", raising=False)
+    assert deploy.main(["off"]) == 1  # no host: nothing is run
+    with pytest.raises(deploy.DeployError, match="could not switch the server on"):
+        deploy.switch("h", "on", FakeShell(fail_at="ssh"))
