@@ -1,4 +1,4 @@
-.PHONY: web-static deploy-server deploy-secrets deploy-check hosted-off hosted-on server-bundle install lint format typecheck test audit check backup schedule unschedule db-migrate db-check auth-check \
+.PHONY: app-env app-env-local web-static deploy-server deploy-secrets deploy-check hosted-off hosted-on server-bundle install lint format typecheck test audit check backup schedule unschedule db-migrate db-check auth-check \
 	infra-check infra-plan infra-apply lambda-package cloud-off cloud-on transform demo-seed demo-drill demo-all-clear demo-replay \
 	demo-assets demo demo-rehearsal demo-stop demo-record demo-walk demo-walk-home apps-check
 
@@ -169,6 +169,13 @@ demo:
 
 # The IUPD demo end to end in one process with fakes: drill, pop-up seen, I'm safe, Are you OK?,
 # all-clear. Prints pass/fail per beat; exit 1 on any failure (also runs in CI as a test).
+# The apps' public settings for the hosted pieces (v23): HOSTED_SERVER and HOSTED_ORIGINS (https).
+app-env:
+	uv run python scripts/app_env.py --server "$(HOSTED_SERVER)" --website "$(HOSTED_ORIGINS)"
+
+app-env-local:  ## the apps point at the Mac again
+	uv run python scripts/app_env.py --local
+
 # The website as plain files for a free static host (v23): apps/web/out/. HOSTED_SERVER is the alert
 # server's https address; the Supabase public values come from .env (public values only).
 WEB_ENV = STATIC_EXPORT=1 NEXT_TELEMETRY_DISABLED=1 NEXT_PUBLIC_MAPLIBRE_WORKER=/maplibre-gl-worker.mjs
