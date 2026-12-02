@@ -109,7 +109,9 @@ class Settings:
     rag_index: Path = field(
         default_factory=lambda: _data("rag/index.duckdb", "data/rag/index.duckdb")
     )
-    lake_uri: str = (ROOT / "data" / "lake").as_uri()
+    lake_uri: str = field(  # raw copies of fetched pages; a hosted server keeps its own
+        default_factory=lambda: os.environ.get("DEMO_LAKE_URI") or (ROOT / "data" / "lake").as_uri()
+    )
     live_feed: bool = False
     # The campus and its alert sources (configs/campus.yaml unless CAMPUS_CONFIG names another).
     campus_config: Path = field(
