@@ -23,3 +23,13 @@ test("the drafts cover the v19 features: notification choices, feedback and the 
   assert.match(terms, /full screen/);
   assert.ok(TERMS.sections.some((s) => s.heading === "Feedback"));
 });
+
+test("the drafts describe live comments: what is kept, for how long, and the rules", () => {
+  const privacy = JSON.stringify(PRIVACY);
+  const terms = JSON.stringify(TERMS);
+  assert.match(privacy, /Comments you post under a live alert/);
+  assert.match(privacy, /comments, with any reports on them, are deleted 24 hours/);
+  assert.match(terms, /Comments under an alert/);
+  assert.match(terms, /unverified/);
+  assert.match(terms, /safe before the official all-clear/);
+});

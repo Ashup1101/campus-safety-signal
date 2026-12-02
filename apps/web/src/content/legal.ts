@@ -29,6 +29,7 @@ export const PRIVACY: LegalDoc = {
         "Survey answers as numbers only, and counts of how alerts reached your devices.",
         "Your notification choices: which kinds of alerts reach your phone as a push. Turning a kind off never hides an alert inside the app.",
         "Feedback you send from Settings: its text, your role and the time. Never your location or device details, and feedback cannot contain contact details.",
+        "Comments you post under a live alert: the words as you typed them, which alert, and the time. Your location is checked once when you post and never saved, and other people see only \"student nearby\", never your name.",
       ],
     },
     {
@@ -48,7 +49,7 @@ export const PRIVACY: LegalDoc = {
     {
       heading: "How long we keep things",
       paragraphs: [
-        "Community notes are deleted 24 hours after the incident closes. Feedback is deleted after 90 days. Sign-in links expire after 15 minutes.",
+        "Community notes and comments, with any reports on them, are deleted 24 hours after the incident closes. Feedback is deleted after 90 days. Sign-in links expire after 15 minutes.",
         "Everything else stays until you delete your account.",
       ],
     },
@@ -97,6 +98,13 @@ export const TERMS: LegalDoc = {
     {
       heading: "Feedback",
       paragraphs: ["Feedback is read by the pilot team without your name. Do not include names, phone numbers, emails or links."],
+    },
+    {
+      heading: "Comments under an alert",
+      paragraphs: [
+        "Students near the area named in a live alert may post short comments. They are unverified and are not official information: always follow the official alert.",
+        "Comments may not name or describe people, share contact details or links, or say an area is safe before the official all-clear. Some comments wait for review, readers can report a comment, and campus police can hide comments or close them. Do not stay in an unsafe place to post.",
+      ],
     },
     {
       heading: "Activity levels and forecasts",
