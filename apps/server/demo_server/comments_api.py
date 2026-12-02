@@ -6,7 +6,7 @@ rewritten, and never logged; logs carry outcomes only. Parents and the console r
 import logging
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Response
 from pydantic import BaseModel, Field
@@ -51,6 +51,7 @@ def shown(comment: dict[str, Any], reader_id: str | None, now: datetime) -> dict
 def register(
     app: FastAPI,
     me: Callable[..., Any],
+    console: Callable[..., Any],
     store: Store,
     geojson: dict[str, Any],
     cfg: NotesConfig,
@@ -58,6 +59,7 @@ def register(
     notify: Notify,
 ) -> None:
     Me = Annotated[Account, Depends(me)]
+    Console = Annotated[Account, Depends(console)]
     rules_cfg = cfg.comments
     lines = {
         f["properties"]["id"]: tuple(
@@ -195,3 +197,67 @@ def register(
             bool(comment["test_only"]),
         )
         return Response(status_code=204)
+
+    # --- campus police moderation (console only) ---
+
+    @app.get("/api/console/comments")
+    def queue(_: Console) -> dict[str, Any]:
+        """Held and hidden comments, newest first: the words, the alert, the poster's role only."""
+        now = datetime.now(UTC)
+        rows = store.comments_in(("held", "hidden"))
+        return {
+            "enabled": enabled(),
+            "comments": [
+                {
+                    **shown(c, None, now),
+                    "role": "student",
+                    "open": store.comments_open(c["thread_id"]),
+                }
+                for c in rows
+            ],
+        }
+
+    @app.post("/api/console/comments/{comment_id}/{action}")
+    async def moderate(
+        comment_id: int, action: Literal["show", "hide"], _: Console
+    ) -> dict[str, str]:
+        comment = store.comment(comment_id)
+        if comment is None:
+            raise HTTPException(404, "no such comment")
+        state = "visible" if action == "show" else "hidden"
+        store.set_comment_state(comment_id, state)
+        log.info("comment %s by a moderator", state)
+        thread = str(comment["thread_id"])
+        message: dict[str, Any] = (
+            {
+                "type": "comment",
+                "comment": shown({**comment, "state": state}, None, datetime.now(UTC)),
+            }
+            if state == "visible"
+            else {"type": "comment_hidden", "thread_id": thread, "id": comment_id}
+        )
+        await notify(thread, message, bool(comment["test_only"]))
+        return {"state": state}
+
+    @app.post("/api/console/threads/{thread_id}/comments/{action}")
+    async def open_or_close(
+        thread_id: str, action: Literal["open", "close"], _: Console
+    ) -> dict[str, bool]:
+        info = store.thread_info(thread_id)
+        if info is None:
+            raise HTTPException(404, "no such incident")
+        store.set_comments_open(thread_id, action == "open")
+        log.info("comments %s on one alert", "opened" if action == "open" else "closed")
+        await notify(
+            thread_id,
+            {"type": "comments_closed", "thread_id": thread_id, "open": action == "open"},
+            bool(info["test_only"]),
+        )
+        return {"open": action == "open"}
+
+    @app.post("/api/console/comments-switch/{state}")
+    async def switch(state: Literal["on", "off"], _: Console) -> dict[str, bool]:
+        """Comments on or off everywhere (the kill switch); the config can still keep them off."""
+        store.set_setting("comments_enabled", state)
+        log.info("comments switched %s", state)
+        return {"enabled": enabled()}

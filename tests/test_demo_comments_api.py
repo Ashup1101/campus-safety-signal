@@ -167,3 +167,40 @@ def test_a_comment_reaches_another_viewer_live_and_hiding_it_too(
 
 def token(client: TestClient, who: str) -> str:
     return str(client.post("/api/login", json={"account_id": who}).json()["token"])
+
+
+def test_the_console_moderates_closes_and_switches_comments_off(
+    api: tuple[Any, TestClient],
+) -> None:
+    _, client = api
+    desk = auth(client, "console")
+    assert (
+        client.get("/api/console/comments", headers=auth(client, "parent_mom")).status_code == 403
+    )
+    held = comment(client, "student_sam", "heard a gun near the library").json()
+    queue = client.get("/api/console/comments", headers=desk).json()
+    (item,) = queue["comments"]
+    assert (item["id"], item["state"], item["role"]) == (held["id"], "held", "student")
+    assert "account_id" not in item
+    with client, client.websocket_connect(f"/ws?token={token(client, 'parent_mom')}") as mom:
+        shown = client.post(f"/api/console/comments/{held['id']}/show", headers=desk)
+        assert shown.json() == {"state": "visible"}
+        assert until(mom, "comment")["comment"]["id"] == held["id"]
+        client.post(f"/api/console/comments/{held['id']}/hide", headers=desk)
+        assert until(mom, "comment_hidden")["id"] == held["id"]
+        closed = client.post("/api/console/threads/t1/comments/close", headers=desk)
+        assert closed.json() == {"open": False}
+        assert until(mom, "comments_closed") == {
+            "type": "comments_closed",
+            "thread_id": "t1",
+            "open": False,
+        }
+        assert comment(client, "student_alex", "Made-up").json()["detail"] == CLOSED
+        client.post("/api/console/threads/t1/comments/open", headers=desk)
+        assert client.post("/api/console/comments-switch/off", headers=desk).json() == {
+            "enabled": False
+        }
+        assert comment(client, "student_alex", "Made-up").json()["detail"] == SWITCHED_OFF
+        assert client.post("/api/console/comments-switch/on", headers=desk).json() == {
+            "enabled": True
+        }
