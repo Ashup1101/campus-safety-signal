@@ -303,12 +303,15 @@ class Store:
     def __init__(self, target: Path | str) -> None:
         """A SQLite file path (default), or a migrated Postgres URL (demo-db migrate)."""
         self._lock: AbstractContextManager[Any]
+        self.kind: str
+        self.schema_version: int | None  # Postgres migration version; None on SQLite
         if is_postgres_url(str(target)):
             self.path: Path | None = None
             self._lock = nullcontext()
-            self._check_schema(str(target))
+            self.kind, self.schema_version = "postgres", self._check_schema(str(target))
             self._db = Database(str(target))
             return
+        self.kind, self.schema_version = "sqlite", None
         path = Path(target)
         path.parent.mkdir(parents=True, exist_ok=True)
         self.path = path
@@ -329,10 +332,10 @@ class Store:
         url: str,
         sleep: Callable[[float], None] = time.sleep,
         connect: Callable[[str], Any] | None = None,
-    ) -> None:
-        """Refuse to start on an empty or older Postgres schema. An unreachable database (a paused
-        Supabase project, say) is retried a few times, then reported in plain words. Messages never
-        carry the URL or the driver's text."""
+    ) -> int:
+        """Refuse to start on an empty or older Postgres schema; returns the version found. An
+        unreachable database (a paused Supabase project, say) is retried a few times, then reported
+        in plain words. Messages never carry the URL or the driver's text."""
         import psycopg
 
         from demo_server import migrate
@@ -356,6 +359,7 @@ class Store:
                 f"The database schema is version {have}, the server needs {want}."
                 " Run `make db-migrate` first."
             )
+        return int(have)
 
     def _add_thread_column(self) -> None:
         """Databases from before threads: add the column; each old alert is its own thread."""

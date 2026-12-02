@@ -61,3 +61,27 @@ def test_the_local_demo_is_unchanged(tmp_path: Path) -> None:
     assert not settings.hosted
     with TestClient(create_app(settings)) as client:
         assert client.post("/api/login", json={"account_id": "console"}).status_code == 200
+
+
+HEALTH_KEYS = {"ok", "version", "database", "schema_version", "auth", "watcher"}
+
+
+def test_health_says_only_how_it_is_set_up(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DEMO_VERSION", "v23-test")
+    with TestClient(create_app(Settings(**local_files(tmp_path)))) as client:
+        found = client.get("/api/health").json()  # public: no sign-in
+    assert set(found) == HEALTH_KEYS
+    assert found["ok"] is True and found["version"] in ("v23-test", "dev")
+    assert (found["database"], found["schema_version"], found["auth"]) == ("sqlite", None, "demo")
+    assert found["watcher"] == "off"
+
+
+def test_health_on_a_hosted_server_names_the_schema(tmp_path: Path, pg_url: str) -> None:
+    migrate.migrate(pg_url)
+    app = create_app(supabase_settings(tmp_path, origins=SITE, database_url=pg_url))
+    with TestClient(app) as client:
+        found = client.get("/api/health").json()
+    assert set(found) == HEALTH_KEYS
+    assert (found["database"], found["auth"]) == ("postgres", "supabase")
+    assert found["schema_version"] == migrate.newest_version()
+    assert pg_url not in str(found) and "made-up" not in str(found)

@@ -389,7 +389,7 @@ def test_the_server_starts_and_stops_with_the_scheduler_running(tmp_path: Path) 
         data_dir=tmp_path / "demo", warehouse=tmp_path / "none.duckdb", tiles=tmp_path / "t"
     )
     with TestClient(create_app(settings)) as client:  # runs the lifespan: relays + scheduler
-        assert client.get("/api/health").json() == {"status": "ok"}
+        assert client.get("/api/health").json()["ok"] is True
 
 
 def test_followups_reach_the_same_card_and_the_mailbox_in_order(store: Store) -> None:

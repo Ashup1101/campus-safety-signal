@@ -69,6 +69,7 @@ from demo_server.supabase_auth import Session, SessionError, Verifier
 
 # The web app runs on 3100 (3000 is often taken by other local projects).
 log = logging.getLogger(__name__)
+VERSION = os.environ.get("DEMO_VERSION") or "dev"  # deploys set the tag they shipped
 EXPIRY_CHECK_SECONDS = 30.0  # weather warnings: how often ended ones are closed
 
 
@@ -399,10 +400,6 @@ def create_app(
         hub.notes_changed,
     )
 
-    @app.get("/api/health")
-    def health() -> dict[str, str]:
-        return {"status": "ok"}
-
     @app.get("/api/data-updated")
     def data_updated() -> dict[str, str | None]:
         """When the public data was last rebuilt, for every page's footer."""
@@ -724,6 +721,19 @@ def create_app(
             raise HTTPException(422, "unknown kind")
         store.set_notification_prefs(me.id, body)
         return store.notification_prefs(me.id)
+
+    @app.get("/api/health")
+    def health() -> dict[str, object]:
+        """Public, for uptime checks and deploys: is it up and how is it set up. Never secrets,
+        counts of people or alert text (a test pins the exact keys)."""
+        return {
+            "ok": True,
+            "version": VERSION,
+            "database": store.kind,
+            "schema_version": store.schema_version,
+            "auth": "supabase" if supabase else "demo",
+            "watcher": "on" if configured.running else "off",
+        }
 
     @app.get("/api/campus")
     def campus_names() -> dict[str, object]:
