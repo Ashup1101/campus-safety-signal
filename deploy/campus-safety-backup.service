@@ -1,0 +1,9 @@
+# Nightly database backup (v23): see db-backup.sh.
+[Unit]
+Description=Campus Safety Signal nightly database backup
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/campus-safety/app/deploy/db-backup.sh
