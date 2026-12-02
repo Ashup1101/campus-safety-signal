@@ -29,3 +29,12 @@ alarming_words:               # text with these is held for review instead of sh
   - knife
   - hostage
   - explosion
+comments:                     # live comments under an official alert (v24): students nearby only
+  enabled: true
+  text_limit: 140             # characters per comment
+  per_person_interval_s: 120  # one comment per person this often...
+  event_night_interval_s: 300 # ...and this often on event nights
+  per_person_per_alert: 5     # at most this many per person per alert
+  nearby_m: 500               # the phone must be this close when posting (not saved)
+  report_threshold: 3         # distinct reports that hide a comment pending review
+  expiry_hours: 24            # deleted this long after the alert closes
