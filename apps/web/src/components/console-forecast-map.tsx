@@ -8,7 +8,7 @@ import type {
   Popup,
 } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
-import { BOUNDS, CENTER, baseStyle } from "@/components/activity-map";
+import { BOUNDS, CENTER, WORKER_URL, baseStyle } from "@/components/activity-map";
 import { mapBounds, mapCenter } from "@/lib/campus";
 import { color, tokens, useCampus } from "@/lib/client";
 import {
@@ -70,7 +70,7 @@ export function ConsoleForecastMap({
     let popup: Popup | null = null;
     (async () => {
       const maplibre = await import("maplibre-gl");
-      maplibre.setWorkerUrl("/maplibre-worker");
+      maplibre.setWorkerUrl(WORKER_URL);
       const { Protocol } = await import("pmtiles");
       if (cancelled || !container.current) return;
       maplibre.addProtocol("pmtiles", new Protocol().tile);

@@ -20,6 +20,8 @@ import {
 // IU's view until the campus answers (lib/campus.ts holds every campus's values).
 export const CENTER: [number, number] = mapCenter(IU);
 export const BOUNDS: [number, number, number, number] = mapBounds(IU);
+// The map's worker script: a local route in development, a plain file on a static host (v23).
+export const WORKER_URL = process.env.NEXT_PUBLIC_MAPLIBRE_WORKER ?? "/maplibre-worker";
 
 // The basemap steps back into the palette (cream paper by day, warm ink at night) so the activity
 // lines carry the color, like a Strava heat map over a quiet map.
@@ -147,7 +149,7 @@ export function ActivityMap({
     let instance: MapLibre | null = null;
     (async () => {
       const maplibre = await import("maplibre-gl");
-      maplibre.setWorkerUrl("/maplibre-worker"); // see app/maplibre-worker/route.ts
+      maplibre.setWorkerUrl(WORKER_URL); // see app/maplibre-worker/route.ts
       const { Protocol } = await import("pmtiles");
       if (cancelled || !container.current) return;
       const protocol = new Protocol();

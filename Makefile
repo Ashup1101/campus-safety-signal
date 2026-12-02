@@ -1,4 +1,4 @@
-.PHONY: deploy-server deploy-secrets deploy-check hosted-off hosted-on server-bundle install lint format typecheck test audit check backup schedule unschedule db-migrate db-check auth-check \
+.PHONY: web-static deploy-server deploy-secrets deploy-check hosted-off hosted-on server-bundle install lint format typecheck test audit check backup schedule unschedule db-migrate db-check auth-check \
 	infra-check infra-plan infra-apply lambda-package cloud-off cloud-on transform demo-seed demo-drill demo-all-clear demo-replay \
 	demo-assets demo demo-rehearsal demo-stop demo-record demo-walk demo-walk-home apps-check
 
@@ -169,6 +169,15 @@ demo:
 
 # The IUPD demo end to end in one process with fakes: drill, pop-up seen, I'm safe, Are you OK?,
 # all-clear. Prints pass/fail per beat; exit 1 on any failure (also runs in CI as a test).
+# The website as plain files for a free static host (v23): apps/web/out/. HOSTED_SERVER is the alert
+# server's https address; the Supabase public values come from .env (public values only).
+WEB_ENV = STATIC_EXPORT=1 NEXT_TELEMETRY_DISABLED=1 NEXT_PUBLIC_MAPLIBRE_WORKER=/maplibre-gl-worker.mjs
+web-static:
+	@test -n "$(HOSTED_SERVER)" || (echo "set HOSTED_SERVER=https://<your server>" && exit 1)
+	cd apps/web && $(WEB_ENV) NEXT_PUBLIC_DEMO_SERVER=$(HOSTED_SERVER) nice -n 10 npx next build
+	cp apps/web/node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs apps/web/out/maplibre-gl-worker.mjs
+	@echo "upload apps/web/out/ to the static host (README: Run it hosted)"
+
 deploy-server:  ## this commit + the newest bundle to DEPLOY_HOST over SSH, then restart (v23)
 	uv run python scripts/deploy.py server
 
