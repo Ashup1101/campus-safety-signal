@@ -1,4 +1,4 @@
-.PHONY: app-env app-env-local web-static deploy-server deploy-secrets deploy-check hosted-off hosted-on server-bundle install lint format typecheck test audit check backup schedule unschedule db-migrate db-check auth-check \
+.PHONY: smoke-hosted app-env app-env-local web-static deploy-server deploy-secrets deploy-check hosted-off hosted-on server-bundle install lint format typecheck test audit check backup schedule unschedule db-migrate db-check auth-check \
 	infra-check infra-plan infra-apply lambda-package cloud-off cloud-on transform demo-seed demo-drill demo-all-clear demo-replay \
 	demo-assets demo demo-rehearsal demo-stop demo-record demo-walk demo-walk-home apps-check
 
@@ -196,6 +196,9 @@ hosted-off:  ## stop the hosted alert service (credit guard); data and the VM st
 
 hosted-on:  ## start it again
 	uv run python scripts/deploy.py on
+
+smoke-hosted:  ## one pass over the hosted pilot as three test accounts (HOSTED_SERVER, SMOKE_*_TOKEN)
+	uv run python scripts/smoke_hosted.py
 
 deploy-check:  ## the hosted server's public health page (DEPLOY_DOMAIN)
 	uv run python scripts/deploy.py check
