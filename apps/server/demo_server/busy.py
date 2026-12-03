@@ -9,9 +9,10 @@ Nothing here is written to the database or logs.
 
 import math
 from collections import Counter
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
+from typing import Any
 
 from campus_safety.geo.place import distance_to_lines
 from campus_safety.official.look import BusyArea
@@ -132,3 +133,32 @@ def busy_now(tracker: PresenceTracker, now: datetime) -> BusyNow:
         areas={a: level for a, n in sorted(areas.items()) if (level := band(n))},
         updated=now,
     )
+
+
+def street_lines(geojson: Mapping[str, Any]) -> dict[str, Lines]:
+    """Each street block's (lon, lat) lines, from the map's segment GeoJSON."""
+    return {
+        f["properties"]["id"]: tuple(
+            tuple((float(x), float(y)) for x, y in line) for line in f["geometry"]["coordinates"]
+        )
+        for f in geojson["features"]
+    }
+
+
+def _utc_now() -> datetime:
+    return datetime.now(UTC)
+
+
+@dataclass
+class BusyPlaces:
+    """The campus's blocks and busy areas plus the tracker: a check-in's point is placed and then
+    dropped here, so nothing past this object ever sees it."""
+
+    blocks: Mapping[str, Lines]
+    areas: tuple[BusyArea, ...]
+    now: Callable[[], datetime] = _utc_now
+    tracker: PresenceTracker = field(default_factory=PresenceTracker)
+
+    def check_in(self, account: str, lat: float, lon: float) -> bool:
+        block, areas = nearest_block(self.blocks, lat, lon), areas_at(self.areas, lat, lon)
+        return self.tracker.check_in(account, block, areas, self.now())
