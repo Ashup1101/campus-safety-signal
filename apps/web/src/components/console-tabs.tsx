@@ -13,6 +13,7 @@ import { ConsoleForecastMap } from "@/components/console-forecast-map";
 import { ConsoleAlertSources, SourcesDownBanner } from "@/components/console-alert-sources";
 import { ConsoleHealth } from "@/components/console-health";
 import { ConsoleModels } from "@/components/console-models";
+import { ConsoleBusy } from "@/components/console-busy";
 import { ConsoleComments } from "@/components/console-comments";
 import { ConsoleNotes } from "@/components/console-notes";
 import { ConsoleOutlook } from "@/components/console-outlook";
@@ -529,6 +530,14 @@ export function ConsoleTabs({
               description="Review held and hidden comments under alerts, close comments on one alert, or turn them off everywhere. Writers are never shown."
             >
               <ConsoleComments token={token} />
+            </Panel>
+          )}
+          {tab === name && name === "Notes" && (
+            <Panel
+              title="Busy now"
+              description="Blocks and places with 5 or more students sharing, as Busy or Very busy. Never a smaller count, never who."
+            >
+              <ConsoleBusy token={token} />
             </Panel>
           )}
           {tab === name && name === "Models" && (
