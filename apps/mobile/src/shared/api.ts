@@ -142,6 +142,46 @@ export function pointText(p: IncidentPoint["properties"]): string {
 /** "Are you OK?" or a check-in band request from a linked parent, by the label the student knows. */
 export type ParentRequest = { request_id: string; from: string };
 
+// Live comments under an alert (v24): students nearby, unverified, never who posted.
+export interface LiveComment {
+  id: number;
+  thread_id: string;
+  text: string;
+  minutes_ago: number;
+  by: string; // "student nearby"
+  mine: boolean;
+  state: "visible" | "held" | "hidden";
+}
+
+export interface ThreadComments {
+  label: string;
+  enabled: boolean;
+  open: boolean;
+  can_post: boolean;
+  text_limit: number;
+  comments: LiveComment[];
+}
+
+// The thread a live-comment socket message is about, so the screen refetches that thread's
+// comments; null for every other message.
+export function commentThread(message: { type: string; thread_id?: string; comment?: { thread_id: string } }): string | null {
+  if (message.type === "comment") return message.comment?.thread_id ?? null;
+  if (message.type === "comment_hidden" || message.type === "comments_closed") return message.thread_id ?? null;
+  return null;
+}
+
+export function minutesAgo(minutes: number): string {
+  return minutes < 1 ? "just now" : minutes === 1 ? "1 min ago" : `${minutes} min ago`;
+}
+
+// Plain words for what happened to a posted comment (the server's reason, word for word).
+export function commentOutcome(status: number, detail?: string): string {
+  if (status === 201) return "Posted.";
+  if (status === 202) return "Held for review. A moderator looks before it shows.";
+  if (status === 400) return "You need to be near the area named in the alert to comment.";
+  return detail ?? "Could not post right now.";
+}
+
 export type ServerMessage =
   | {
       type: "hello";
@@ -176,6 +216,9 @@ export type ServerMessage =
   | { type: "ok_result"; request_id: string; student_id: string; state: OkState }
   | { type: "arrived_home"; student_id: string; student_name: string; at: string }
   | { type: "notes_changed"; thread_id: string }
+  | { type: "comment"; comment: LiveComment }
+  | { type: "comment_hidden"; thread_id: string; id: number }
+  | { type: "comments_closed"; thread_id: string; open: boolean }
   | { type: "signing"; key_id: string; secret: string; label: string }
   | { type: "consent_needed"; kind: string }
   | {

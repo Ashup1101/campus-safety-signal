@@ -15,11 +15,13 @@ import { WhatToDoButton, WhatToDoSheet } from "../components/WhatToDo";
 import { AlertBanner, ThreadCard } from "../components/AlertCard";
 import { AreaCheck } from "../components/AreaCheck";
 import { CommunityNotes } from "../components/CommunityNotes";
+import { LiveComments } from "../components/LiveComments";
 import { Survey } from "../components/Survey";
 import { CheckInCard, type Reassure } from "../components/CheckInCard";
 import { Inbox, type MailboxMessage } from "../components/Inbox";
 import { api, apiSend, useSocket, type Session, useCampus } from "../client";
 import {
+  commentThread,
   checkInText,
   clockTime,
   hasTonight,
@@ -94,6 +96,7 @@ export function ParentHome({
     }
   }, [alerts, popupId]);
   const [notesVersion, setNotesVersion] = useState<Record<string, number>>({});
+  const [commentsVersion, setCommentsVersion] = useState<Record<string, number>>({});
   const [reassure, setReassure] = useState<Record<string, Reassure>>({});
   const patch = (id: string, change: Partial<Reassure>) =>
     setReassure((all) => ({ ...all, [id]: { ...all[id], ...change } }));
@@ -169,6 +172,13 @@ export function ParentHome({
       case "notes_changed":
         setNotesVersion((v) => ({ ...v, [message.thread_id]: (v[message.thread_id] ?? 0) + 1 }));
         break;
+      case "comment":
+      case "comment_hidden":
+      case "comments_closed": {
+        const thread = commentThread(message);
+        if (thread) setCommentsVersion((v) => ({ ...v, [thread]: (v[thread] ?? 0) + 1 }));
+        break;
+      }
       case "band_result":
         patch(message.student_id, {
           band: { state: message.state, band: message.band, answered_at: message.answered_at },
@@ -225,12 +235,21 @@ export function ParentHome({
         }}
         notes={
           popupThread && showNotes && (
-            <CommunityNotes
-              token={token}
-              threadId={popupThread.id}
-              version={(notesVersion[popupThread.id] ?? 0) + (notesVersion["*"] ?? 0)}
-              muted={muted}
-            />
+            <>
+              <CommunityNotes
+                token={token}
+                threadId={popupThread.id}
+                version={(notesVersion[popupThread.id] ?? 0) + (notesVersion["*"] ?? 0)}
+                muted={muted}
+              />
+              <LiveComments
+                token={token}
+                threadId={popupThread.id}
+                version={commentsVersion[popupThread.id] ?? 0}
+                muted={muted}
+                live={popupThread.live}
+              />
+            </>
           )
         }
       />
@@ -254,12 +273,21 @@ export function ParentHome({
                       {c.student_name}: {checkInText(c)}
                     </Text>
                   ))}
-                <CommunityNotes
-                  token={token}
-                  threadId={thread.id}
-                  version={(notesVersion[thread.id] ?? 0) + (notesVersion["*"] ?? 0)}
-                  muted={dark ? "#c9bba9" : "#5c4f4a"}
-                />
+                <>
+                  <CommunityNotes
+                    token={token}
+                    threadId={thread.id}
+                    version={(notesVersion[thread.id] ?? 0) + (notesVersion["*"] ?? 0)}
+                    muted={dark ? "#c9bba9" : "#5c4f4a"}
+                  />
+                  <LiveComments
+                    token={token}
+                    threadId={thread.id}
+                    version={commentsVersion[thread.id] ?? 0}
+                    muted={dark ? "#c9bba9" : "#5c4f4a"}
+                    live={thread.live}
+                  />
+                </>
               </ThreadCard>
               ))}
           </>
@@ -354,12 +382,21 @@ export function ParentHome({
                     {c.student_name}: {checkInText(c)}
                   </Text>
                 ))}
-              <CommunityNotes
-                token={token}
-                threadId={thread.id}
-                version={(notesVersion[thread.id] ?? 0) + (notesVersion["*"] ?? 0)}
-                muted={dark ? "#c9bba9" : "#5c4f4a"}
-              />
+              <>
+                <CommunityNotes
+                  token={token}
+                  threadId={thread.id}
+                  version={(notesVersion[thread.id] ?? 0) + (notesVersion["*"] ?? 0)}
+                  muted={dark ? "#c9bba9" : "#5c4f4a"}
+                />
+                <LiveComments
+                  token={token}
+                  threadId={thread.id}
+                  version={commentsVersion[thread.id] ?? 0}
+                  muted={dark ? "#c9bba9" : "#5c4f4a"}
+                  live={thread.live}
+                />
+              </>
             </ThreadCard>
           ))
         )}
