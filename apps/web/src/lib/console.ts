@@ -325,3 +325,21 @@ export function stateWords(row: Pick<AlertSourceRow, "status" | "since">): strin
   const at = new Date(row.since).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
   return `${row.status} since ${at}`;
 }
+
+/** A live comment waiting for a moderator (v24): words, alert and state; never who wrote it. */
+export interface QueuedComment {
+  id: number;
+  thread_id: string;
+  text: string;
+  minutes_ago: number;
+  state: "held" | "hidden" | "visible";
+  role: string;
+  open: boolean;
+}
+
+export function commentQueueWords(c: Pick<QueuedComment, "state" | "minutes_ago" | "role" | "open">): string {
+  const why = c.state === "held" ? "Held: alarming words" : "Hidden: reports or a moderator";
+  const when = c.minutes_ago < 1 ? "just now" : `${c.minutes_ago} min ago`;
+  const closed = c.open ? "" : " Comments are closed on this alert.";
+  return `${why}. Posted ${when} by a ${c.role} nearby (not shown).${closed}`;
+}
