@@ -7,6 +7,7 @@ import MapView, { Marker, Polyline } from "react-native-maps";
 import {
   levelFor,
   pointText,
+  type BusyNow,
   type IncidentPoints,
   type SegmentFeature,
   type Segments,
@@ -15,6 +16,7 @@ import {
 } from "../shared/api";
 import tokens from "../shared/tokens.json";
 import type { MapLayer } from "../mapLayers";
+import { BusyOverlay } from "./BusyLayer";
 
 // Native markers are costly on a phone: the newest dots only (the server sends newest first).
 export const MAX_DOTS = 150;
@@ -42,6 +44,7 @@ export function ActivityMap({
   points = null,
   students = [],
   layer = "activity",
+  busy = null,
 }: {
   segments: Segments | null;
   window: TimeWindow;
@@ -50,6 +53,7 @@ export function ActivityMap({
   points?: IncidentPoints | null;
   students?: Student[]; // parent screens: linked students sharing right now (never stored)
   layer?: MapLayer; // Activity draws streets, dots and labels; the other layers draw their own
+  busy?: BusyNow | null; // Busy now: blocks and places with 5 or more students, as words
 }) {
   const campus = useCampus();
   const features = layer === "activity" ? (segments?.features ?? []) : [];
@@ -103,6 +107,7 @@ export function ActivityMap({
           />
         </Marker>
       ))}
+      {layer === "busy" && <BusyOverlay features={segments?.features ?? []} busy={busy} dark={dark} />}
       {students
         .filter((s) => s.sharing === "on" && s.location)
         .map((s) => (
