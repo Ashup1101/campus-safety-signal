@@ -22,6 +22,7 @@ WINDOW = timedelta(minutes=10)
 MIN_GAP = timedelta(seconds=170)  # one check-in per 3 minutes, with a little timer slack
 MIN_PEOPLE = 5
 VERY_BUSY = 15
+REFRESH_SECONDS = 180.0  # the busy list goes out every 3 minutes (when it changed)
 Lines = tuple[tuple[tuple[float, float], ...], ...]  # (lon, lat) lines of one street block
 
 
@@ -156,9 +157,41 @@ class BusyPlaces:
 
     blocks: Mapping[str, Lines]
     areas: tuple[BusyArea, ...]
+    names: Mapping[str, str] = field(default_factory=dict)  # block id -> "Kirkwood Ave, 400 block"
     now: Callable[[], datetime] = _utc_now
     tracker: PresenceTracker = field(default_factory=PresenceTracker)
 
     def check_in(self, account: str, lat: float, lon: float) -> bool:
         block, areas = nearest_block(self.blocks, lat, lon), areas_at(self.areas, lat, lon)
         return self.tracker.check_in(account, block, areas, self.now())
+
+    def snapshot(self) -> dict[str, Any]:
+        """The busy list as it may leave the server: places with a level word, busiest first.
+        Areas carry their shape so the map can draw them; nothing else (no counts, no people)."""
+        found = busy_now(self.tracker, self.now())
+        by_id = {a.id: a for a in self.areas}
+        areas = [
+            {"id": a, "name": by_id[a].name, "level": level, **shape(by_id[a])}
+            for a, level in found.areas.items()
+            if a in by_id
+        ]
+        blocks = [
+            {"id": b, "name": self.names.get(b, ""), "level": level}
+            for b, level in found.blocks.items()
+        ]
+        return {
+            "blocks": sorted(blocks, key=_busiest),
+            "areas": sorted(areas, key=_busiest),
+            "updated": found.updated.isoformat(timespec="seconds"),
+        }
+
+
+def _busiest(place: dict[str, Any]) -> tuple[bool, str]:
+    return place["level"] != "very_busy", str(place["name"])
+
+
+def shape(area: BusyArea) -> dict[str, Any]:
+    if area.polygon or area.center is None:
+        return {"polygon": [list(p) for p in area.polygon]}
+    lat, lon = area.center
+    return {"circle": {"lat": lat, "lon": lon, "radius_m": area.radius_m}}

@@ -193,7 +193,8 @@ def create_app(
     calendar = events.Calendar.from_file(campus_config.timezone, campus_config.event_nights)
     hub = Hub(store, Clock(nights=calendar.nights, calendar=calendar), names)
     hub.institution = campus_config.institution or campus_config.short_name
-    hub.busy = busy.BusyPlaces(busy.street_lines(geojson), campus_config.busy_areas)
+    busy_places = busy.BusyPlaces(busy.street_lines(geojson), campus_config.busy_areas, names)
+    hub.busy = busy_places
     if settings.push_mode == "expo":  # closed apps hear alerts too; off by default
         sender = push.ExpoPushSender(os.environ.get("EXPO_ACCESS_TOKEN") or None)
         hub.push = push.PushChannel(store, sender, lambda: datetime.now(UTC))
@@ -256,11 +257,21 @@ def create_app(
                 log.warning("expiry check failed: %s", type(e).__name__)
             await asyncio.sleep(every)
 
+    async def refresh_busy(every: float = busy.REFRESH_SECONDS) -> None:
+        """Busy now: the busy list to open screens every 3 minutes when it changed."""
+        while True:
+            await asyncio.sleep(every)
+            try:
+                await hub.broadcast_busy()
+            except Exception as e:  # one bad refresh never stops the loop
+                log.warning("busy refresh failed: %s", type(e).__name__)
+
     @contextlib.asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         tasks = [asyncio.create_task(relay(source)) for source in sources]
         tasks.append(asyncio.create_task(scheduler.run()))
         tasks.append(asyncio.create_task(expire_warnings()))
+        tasks.append(asyncio.create_task(refresh_busy()))
         if supabase:
             tasks.append(asyncio.create_task(retry_auth_deletions()))
         yield
@@ -391,6 +402,23 @@ def create_app(
 
     Me = Annotated[Account, Depends(current)]
     Console = Annotated[Account, Depends(console)]
+
+    @app.get("/api/busy")
+    def busy_list(account: Me) -> dict[str, Any]:
+        """Busy now for students and parents: places with 5 or more people, as level words."""
+        if account.role not in ("student", "parent"):
+            raise HTTPException(403, "students and parents only")
+        return busy_places.snapshot()
+
+    @app.get("/api/console/busy")
+    def console_busy(_: Console) -> dict[str, Any]:
+        """The same list for the console, plus every configured place (level null under 5)."""
+        snapshot = busy_places.snapshot()
+        levels = {a["id"]: a["level"] for a in snapshot["areas"]}
+        places = [
+            {"id": a.id, "name": a.name, "level": levels.get(a.id)} for a in busy_places.areas
+        ]
+        return {**snapshot, "places": places}
 
     @app.get("/api/console/errors")
     def console_errors(_: Console) -> dict[str, Any]:

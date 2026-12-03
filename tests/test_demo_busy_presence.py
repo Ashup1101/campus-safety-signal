@@ -116,3 +116,60 @@ def test_parents_and_bad_points_are_ignored_and_one_per_three_minutes(
         clock[0] += timedelta(minutes=3)
         sam.send_json({"type": "presence", **KIRKWOOD_400})
         assert settle(lambda: busy.tracker._seen["student_sam"].areas == ("kirkwood",))
+
+
+# Task 7: the busy list over the API and the socket.
+
+
+def crowd(app: Any, people: int, lat: float = 39.16655, lon: float = -86.5290) -> None:
+    for i in range(people):
+        assert app.state.hub.busy.check_in(f"made-up-{i}", lat, lon)
+
+
+def bearer(client: TestClient, who: str) -> dict[str, str]:
+    return {"Authorization": f"Bearer {token(client, who)}"}
+
+
+def test_four_people_show_nothing_and_five_show_busy_without_counts(
+    api: tuple[Any, TestClient],
+) -> None:
+    app, client = api
+    crowd(app, 4)
+    empty = client.get("/api/busy", headers=bearer(client, "student_sam")).json()
+    assert empty["blocks"] == [] and empty["areas"] == []
+    app.state.hub.busy.check_in("made-up-4", 39.16655, -86.5290)
+    found = client.get("/api/busy", headers=bearer(client, "parent_mom")).json()
+    (block,) = found["blocks"]
+    (area,) = found["areas"]
+    assert block["level"] == "busy" and block["name"]
+    assert area["id"] == "kirkwood" and area["name"] == "Kirkwood Avenue" and area["polygon"]
+    text = str(found)
+    assert "made-up" not in text and "count" not in text and "39.16655" not in text
+
+
+def test_the_console_sees_every_place_and_others_are_refused(api: tuple[Any, TestClient]) -> None:
+    app, client = api
+    crowd(app, 15)
+    listed = client.get("/api/console/busy", headers=bearer(client, "console")).json()
+    assert listed["areas"][0]["level"] == "very_busy"
+    by_id = {p["id"]: p["level"] for p in listed["places"]}
+    assert by_id["kirkwood"] == "very_busy" and by_id["memorial_stadium"] is None
+    assert client.get("/api/busy", headers=bearer(client, "console")).status_code == 403
+    assert client.get("/api/console/busy", headers=bearer(client, "student_sam")).status_code == 403
+    assert client.get("/api/busy").status_code == 401
+
+
+def test_the_busy_list_reaches_open_screens_only_when_it_changes(
+    api: tuple[Any, TestClient],
+) -> None:
+    app, client = api
+    hub = app.state.hub
+    with client, client.websocket_connect(f"/ws?token={token(client, 'parent_mom')}") as mom:
+        until(mom, "hello")
+        crowd(app, 5)
+        portal = client.portal
+        assert portal is not None
+        assert portal.call(hub.broadcast_busy)
+        message = until(mom, "busy")
+        assert message["areas"][0]["level"] == "busy" and "made-up" not in str(message)
+        assert not portal.call(hub.broadcast_busy)  # unchanged: nothing sent
