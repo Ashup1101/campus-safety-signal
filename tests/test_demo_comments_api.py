@@ -219,3 +219,30 @@ def test_street_names_are_not_refused_as_peoples_names(
     assert comment(client, "student_sam", "Police tape across Kirkwood").status_code == 201
     person = comment(client, "student_alex", "Jordan Avery is outside")
     assert person.status_code == 422 and person.json()["detail"] == "Please leave out names."
+
+
+def test_the_watchdog_holds_junk_and_pauses_a_repeat_offender(
+    api: tuple[Any, TestClient],
+) -> None:
+    app, client = api
+    store = app.state.store
+    desk = auth(client, "console")
+    with client:
+        assert comment(client, "student_sam", "Police tape across Kirkwood").status_code == 201
+        long_ago = datetime.now(UTC) - timedelta(hours=1)
+        for text in ("zzzzzzzzzz", "follow me on insta: @madeup"):
+            store.add_comment("t1", "student_alex", "Made-up earlier", "visible", True, long_ago)
+            client.app.state.watchdog.review("student_alex", "t1", text, datetime.now(UTC))  # type: ignore[attr-defined]
+        copy = comment(client, "student_alex", "Police tape across Kirkwood!!")
+        assert copy.status_code == 202  # a near-copy: held, and the third strike
+        listed = client.get("/api/console/watchdog", headers=desk).json()["paused"]
+        assert [(p["account"], p["role"]) for p in listed] == [("student_alex", "student")]
+        assert "Paused by the watchdog" in listed[0]["reason"]
+        assert client.app.state.store.banned("student_alex", datetime.now(UTC))  # type: ignore[attr-defined]
+        lifted = client.post("/api/console/watchdog/student_alex/lift", headers=desk)
+        assert lifted.json() == {"lifted": True}
+        assert client.get("/api/console/watchdog", headers=desk).json() == {"paused": []}
+        assert (
+            client.get("/api/console/watchdog", headers=auth(client, "parent_mom")).status_code
+            == 403
+        )

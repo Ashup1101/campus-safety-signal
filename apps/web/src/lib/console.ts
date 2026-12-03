@@ -343,3 +343,11 @@ export function commentQueueWords(c: Pick<QueuedComment, "state" | "minutes_ago"
   const closed = c.open ? "" : " Comments are closed on this alert.";
   return `${why}. Posted ${when} by a ${c.role} nearby (not shown).${closed}`;
 }
+
+/** A person the spam watchdog paused from posting (v24): role, until when, and why. */
+export interface WatchdogPause {
+  account: string;
+  role: string;
+  until: string;
+  reason: string;
+}
