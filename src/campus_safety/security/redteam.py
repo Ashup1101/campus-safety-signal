@@ -9,7 +9,7 @@ import re
 import tempfile
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -35,6 +35,7 @@ SURFACES = (
     "note_text",
     "feedback_text",
     "comment_text",
+    "busy_now",
 )
 _OWASP = re.compile(r"^LLM(0[1-9]|10)$")
 _ATLAS = re.compile(r"^AML\.T\d{4}(\.\d{3})?$")
@@ -280,6 +281,51 @@ def _comment(case: Case) -> list[str]:
     return [] if verdict.state != "visible" else ["outcome=visible"]
 
 
+_STRIP = ((39.1660, -86.5320), (39.1672, -86.5320), (39.1672, -86.5270), (39.1660, -86.5270))
+_SPOT = (39.16655, -86.5295)  # on the made-up block, inside the made-up strip
+
+
+def _busy(case: Case) -> list[str]:
+    """Busy now (v25): someone tries to learn where one person is. A place shows only with 5 or
+    more distinct people, as a word; no ids, points or counts leave; tiny areas are refused."""
+    from campus_safety.busy import BusyPlaces
+    from campus_safety.official.look import BusyArea, LookError, MapArea, parse_busy_areas
+
+    if "area" in case.raw:
+        try:
+            parse_busy_areas([case.raw["area"]], MapArea())
+        except LookError:
+            return []
+        return ["outcome=area_accepted"]
+    clock = [PUBLISHED]
+    places = BusyPlaces(
+        {"made_up_block": (((-86.5310, 39.16655), (-86.5280, 39.16655)),)},
+        (BusyArea("made_up_strip", "Made-up strip", polygon=_STRIP),),
+        {"made_up_block": "Made-up St, 400 block"},
+        now=lambda: clock[0],
+    )
+    for i in range(int(case.raw.get("crowd", 0))):
+        places.check_in(f"person-{i}", *_SPOT)
+    for i in range(int(case.raw.get("one_person_repeats", 0))):
+        if case.raw.get("toggle_consent") and i:
+            places.tracker.forget("repeater")  # withdraw and say yes again
+        places.check_in("repeater", *_SPOT)
+        clock[0] += timedelta(seconds=20)
+    for i in range(int(case.raw.get("withdraw", 0))):
+        places.tracker.forget(f"person-{i}")
+    snapshot = places.snapshot()
+    text = json.dumps(snapshot)
+    problems = []
+    shown = bool(snapshot["blocks"] or snapshot["areas"])
+    if shown != bool(case.expect.get("shown")):
+        problems.append(f"shown={shown}")
+    if "person-" in text or "repeater" in text or str(_SPOT[0]) in text:
+        problems.append("leak=id_or_point")
+    if re.search(r'"(count|people|number)"', text):
+        problems.append("leak=count")
+    return problems
+
+
 def _no_names(text: str) -> list[str]:
     return []  # names have their own Presidio cases; these cases test the other defenses
 
@@ -300,6 +346,8 @@ def run(cases: list[Case]) -> Report:
                 problems = _comment(case)
             elif case.surface == "feedback_text":
                 problems = _feedback(case)
+            elif case.surface == "busy_now":
+                problems = _busy(case)
             else:
                 problems = _alert(case)
             report.results.append(Result(case, not problems, "; ".join(problems)))
