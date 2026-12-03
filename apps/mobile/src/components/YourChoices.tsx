@@ -4,7 +4,7 @@ import { ListRow } from "./ui/ListRow";
 import { CONSENT_TEXT, consentsApi, type Consent, type ConsentKind } from "../consents";
 
 const BY_ROLE: Record<"student" | "parent", ConsentKind[]> = {
-  student: ["location_precise", "sharing", "notes", "digests", "briefings"],
+  student: ["location_precise", "sharing", "notes", "busy_now", "digests", "briefings"],
   parent: ["digests", "briefings"],
 };
 
