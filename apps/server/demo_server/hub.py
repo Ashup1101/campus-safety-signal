@@ -127,6 +127,7 @@ class Hub:
         self._ok_outcomes: Counter[str] = Counter()
         # Busy now (v25): consenting students' last block/area, memory only (busy.BusyPlaces).
         self.busy: BusyPlaces | None = None
+        self._busy_sent: tuple[Any, Any] | None = None
 
     def online(self, account_id: str) -> bool:
         return bool(self._peers.get(account_id))
@@ -558,6 +559,22 @@ class Hub:
         except Exception:  # a closed socket must not stop the fan-out
             for peers in self._peers.values():
                 peers.discard(peer)
+
+    async def broadcast_busy(self) -> bool:
+        """The busy list to open student and parent screens, only when it changed. Never pushed."""
+        if self.busy is None:
+            return False
+        snapshot = self.busy.snapshot()
+        places = (snapshot["blocks"], snapshot["areas"])
+        if places == self._busy_sent:
+            return False
+        self._busy_sent = places
+        message = {"type": "busy", **snapshot}
+        for account_id in list(self._peers):
+            account = self._accounts.get(account_id)
+            if account is not None and account.role in ("student", "parent"):
+                await self._send(account_id, message)
+        return True
 
     async def comment_event(self, thread_id: str, message: dict[str, Any], test_only: bool) -> None:
         """A live comment, a hidden one or closed comments, to everyone who can see the alert
