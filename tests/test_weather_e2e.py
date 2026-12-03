@@ -148,6 +148,7 @@ def test_a_warning_reaches_the_family_on_one_card_and_closes_expired(
             "ipaws",
         )
         assert warning["sender_name"] == "NWS Indianapolis IN" and warning["expires_at"]
+        assert warning["polygons"] and len(warning["polygons"][0]) >= 3  # drawn on the map
         assert update["event"] == "Severe Weather Statement"
         assert len({warning["thread_id"], update["thread_id"], ended["thread_id"]}) == 1
         assert (ended["status"], ended["closed"]) == ("Expired", True)

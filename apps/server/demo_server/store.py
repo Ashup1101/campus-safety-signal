@@ -4,6 +4,7 @@ Live location and "parent viewing" presence never come here: they live in the hu
 Alert text is stored with suspect descriptions removed; only the live relay carries it verbatim.
 """
 
+import json
 import logging
 import re
 import threading
@@ -94,7 +95,8 @@ create table if not exists alerts (
     category text,
     event text,
     sender_name text,
-    expires_at text
+    expires_at text,
+    polygons text
 );
 create table if not exists deliveries (
     alert_id text not null references alerts (id),
@@ -319,6 +321,25 @@ class DatabaseUnavailableError(RuntimeError):
     """The database could not be reached at start-up (plain message, no URL or driver text)."""
 
 
+MAX_POLYGONS, MAX_POLYGON_POINTS = 10, 200
+
+
+def polygon_rings(
+    polygons: tuple[tuple[tuple[float, float], ...], ...],
+) -> list[list[list[float]]]:
+    """A warning's area polygons as [[lat, lon], ...] rings, rounded to about 10 m and capped."""
+    return [
+        [[round(lat, 4), round(lon, 4)] for lat, lon in ring[:MAX_POLYGON_POINTS]]
+        for ring in polygons[:MAX_POLYGONS]
+        if len(ring) >= 3
+    ]
+
+
+def polygons_json(polygons: tuple[tuple[tuple[float, float], ...], ...]) -> str | None:
+    rings = polygon_rings(polygons)
+    return json.dumps(rings, separators=(",", ":")) if rings else None
+
+
 class Store:
     def __init__(self, target: Path | str) -> None:
         """A SQLite file path (default), or a migrated Postgres URL (demo-db migrate)."""
@@ -401,7 +422,8 @@ class Store:
             )
             if "category" not in columns:  # v19: emergency | weather | drill (null on old rows)
                 self._db.execute("alter table alerts add column category text")
-            for column in ("event", "sender_name", "expires_at"):  # v22 weather (null otherwise)
+            # v22 weather and v25 area polygons (null otherwise)
+            for column in ("event", "sender_name", "expires_at", "polygons"):
                 if column not in columns:
                     self._db.execute(f"alter table alerts add column {column} text")
 
@@ -1212,8 +1234,8 @@ class Store:
             self._db.execute(
                 "insert into alerts (id, source, kind, status, verification, test_only,"
                 " official_at, received_at, stored_text, link, thread_id, external_id, category,"
-                " event, sender_name, expires_at)"
-                " values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                " event, sender_name, expires_at, polygons)"
+                " values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     alert_id,
                     alert.source,
@@ -1231,6 +1253,7 @@ class Store:
                     alert.event,
                     alert.sender_name,
                     alert.expires_at.isoformat() if alert.expires_at else None,
+                    polygons_json(alert.polygons),
                 ),
             )
 
@@ -1321,12 +1344,12 @@ class Store:
         """Each thread's latest alert when that alert carries an end time (weather warnings)."""
         rows = self._db.execute(
             "select a.thread_id, a.source, a.kind, a.status, a.verification, a.stored_text,"
-            " a.link, a.category, a.event, a.sender_name, a.expires_at from alerts a"
-            " where a.expires_at is not null and a.received_at ="
+            " a.link, a.category, a.event, a.sender_name, a.expires_at, a.test_only, a.polygons"
+            " from alerts a where a.expires_at is not null and a.received_at ="
             " (select max(b.received_at) from alerts b where b.thread_id = a.thread_id)"
         )
         keys = ["thread_id", "source", "kind", "status", "verification", "text", "link"]
-        keys += ["category", "event", "sender_name", "expires_at"]
+        keys += ["category", "event", "sender_name", "expires_at", "test_only", "polygons"]
         return [dict(zip(keys, row, strict=True)) for row in rows]
 
     @_locked

@@ -403,6 +403,33 @@ def create_app(
     Me = Annotated[Account, Depends(current)]
     Console = Annotated[Account, Depends(console)]
 
+    @app.get("/api/weather/open")
+    def open_warnings(account: Me) -> dict[str, Any]:
+        """Weather warnings still in force, with their areas, for the map's Weather layer. Drills
+        and replays reach test accounts only, as their cards do."""
+        now = datetime.now(UTC)
+        found = []
+        for row in store.latest_with_expiry():
+            ends = datetime.fromisoformat(str(row["expires_at"]))
+            if (
+                row["event"] is None
+                or str(row["status"]).lower() in ("expired", "cancel")
+                or ends <= now
+                or (row["test_only"] and not account.is_test)
+            ):
+                continue
+            found.append(
+                {
+                    "thread_id": row["thread_id"],
+                    "event": row["event"],
+                    "sender_name": row["sender_name"],
+                    "expires_at": ends.isoformat(),
+                    "polygons": json.loads(str(row["polygons"])) if row["polygons"] else [],
+                    "test": bool(row["test_only"]),
+                }
+            )
+        return {"warnings": sorted(found, key=lambda w: w["expires_at"])}
+
     @app.get("/api/busy")
     def busy_list(account: Me) -> dict[str, Any]:
         """Busy now for students and parents: places with 5 or more people, as level words."""

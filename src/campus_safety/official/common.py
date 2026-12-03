@@ -217,6 +217,7 @@ def to_alert(
         sender_name=item.sender_name,
         expires_at=item.expires,
         references=item.references,
+        polygons=item.polygons,
     )
 
 

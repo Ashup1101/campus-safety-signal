@@ -29,7 +29,7 @@ from demo_server import consents, signing
 from demo_server.area import area_for
 from demo_server.busy import BusyPlaces
 from demo_server.mailbox import MailboxChannel
-from demo_server.store import Account, Store
+from demo_server.store import Account, Store, polygon_rings
 from demo_server.threads import Threads
 
 SHARING = ("on", "paused", "off")
@@ -711,6 +711,7 @@ class Hub:
             "event": alert.event,
             "sender_name": alert.sender_name,
             "expires_at": alert.expires_at.isoformat() if alert.expires_at else None,
+            "polygons": polygon_rings(alert.polygons),  # weather areas for the map (else [])
         }
 
     async def _to_audience(self, test_only: bool, message: dict[str, Any]) -> int:
