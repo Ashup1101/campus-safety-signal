@@ -27,6 +27,7 @@ from campus_safety.alerts.rules import Draft
 from campus_safety.official.alerts import OfficialAlert
 from demo_server import consents, signing
 from demo_server.area import area_for
+from demo_server.busy import BusyPlaces
 from demo_server.mailbox import MailboxChannel
 from demo_server.store import Account, Store
 from demo_server.threads import Threads
@@ -124,6 +125,8 @@ class Hub:
         self._arrived: set[tuple[str, date]] = set()  # (student, night): "Arrived home" sent
         self._band_outcomes: Counter[str] = Counter()  # counts only, for the console
         self._ok_outcomes: Counter[str] = Counter()
+        # Busy now (v25): consenting students' last block/area, memory only (busy.BusyPlaces).
+        self.busy: BusyPlaces | None = None
 
     def online(self, account_id: str) -> bool:
         return bool(self._peers.get(account_id))
@@ -151,6 +154,8 @@ class Hub:
         peers.discard(peer)
         if not peers:
             self._peers.pop(account.id, None)
+            if self.busy is not None:  # foreground only: a closed app stops counting at once
+                self.busy.tracker.forget(account.id)
             if account.role == "parent":
                 await self._viewers_changed(account.id)
 
@@ -222,6 +227,8 @@ class Hub:
             return
         elif kind == "location":
             await self._location_update(account, data)
+        elif kind == "presence":
+            await self._presence(account, data)
         elif kind == "sharing" and data.get("state") in SHARING:
             await self._set_sharing(account, str(data["state"]))
         elif kind == "heads_up" and data.get("segment_id") in self._segments:
@@ -438,6 +445,18 @@ class Hub:
         self._location[student.id] = point
         await self._to_parents(student.id, {"type": "location", "student_id": student.id, **point})
 
+    async def _presence(self, student: Account, data: dict[str, Any]) -> None:
+        """A Busy now check-in: placed on a block and areas, then the point is dropped. Never
+        stored or logged; one per 3 minutes (faster ones are ignored); consent first."""
+        lat, lon = _coordinate(data.get("lat"), 90), _coordinate(data.get("lon"), 180)
+        if self.busy is None or lat is None or lon is None:
+            return
+        if not consents.allowed(self.store, student, "busy_now"):
+            self.busy.tracker.forget(student.id)
+            await self._send(student.id, {"type": "consent_needed", "kind": "busy_now"})
+            return
+        self.busy.check_in(student.id, lat, lon)
+
     async def _resend_key(self, student: Account) -> None:
         """A phone without its signing key (new device, reinstall, lost hello) asks again; the key
         goes only to the student's own authenticated sockets."""
@@ -481,6 +500,8 @@ class Hub:
 
     async def consent_withdrawn(self, account: Account, kind: str) -> None:
         """Withdrawing a consent stops its feature at once: sharing (and precise location) end."""
+        if kind == "busy_now" and self.busy is not None:
+            self.busy.tracker.forget(account.id)
         if kind in ("sharing", "location_precise") and self.sharing(account.id) != "off":
             await self._set_sharing(account, "off")
 

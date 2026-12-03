@@ -41,6 +41,7 @@ from demo_server import (
     activity,
     ask,
     auth,
+    busy,
     comments_api,
     consents,
     console_api,
@@ -192,6 +193,7 @@ def create_app(
     calendar = events.Calendar.from_file(campus_config.timezone, campus_config.event_nights)
     hub = Hub(store, Clock(nights=calendar.nights, calendar=calendar), names)
     hub.institution = campus_config.institution or campus_config.short_name
+    hub.busy = busy.BusyPlaces(busy.street_lines(geojson), campus_config.busy_areas)
     if settings.push_mode == "expo":  # closed apps hear alerts too; off by default
         sender = push.ExpoPushSender(os.environ.get("EXPO_ACCESS_TOKEN") or None)
         hub.push = push.PushChannel(store, sender, lambda: datetime.now(UTC))
