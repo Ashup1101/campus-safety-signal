@@ -131,6 +131,25 @@ word for word; a thread closes only on the source's own all-clear word (`all_cle
   by the phone, never sent), then "Live from students nearby": confirmed notes as chips, comments
   as chat bubbles, one-tap safety tags and a chat box.
 
+## Map layers and Busy now
+
+- **Three layers.** A switch above the map: Activity (street levels by time of night, unchanged),
+  Busy now, and Weather (areas of National Weather Service warnings in force, with the event and
+  "Until"; drills only for test accounts). Parents and students both see all three.
+- **Busy now is opt-in.** Off by default for everyone; a student is asked once when they open the
+  layer, and Settings has the switch. While the app is open, the phone checks in every 3 minutes
+  (the server refuses faster ones). The point is placed on the nearest street block (within 60 m)
+  and any listed public place, then dropped; only the place and the time stay in memory for 10
+  minutes. Nothing is written to the database or logs; closing the app or turning it off forgets
+  the person at once.
+- **5-person rule.** A block or place shows only with 5 or more distinct people, as Busy (5-14) or
+  Very busy (15+): never a number, never who. Places are areas and venues in
+  `configs/campus.yaml` (`busy_areas`: polygon or circle, at least 5,000 m2 or 50 m), never a
+  business. The console's Notes tab lists them.
+- **Red team.** `uv run redteam` includes attempts to locate one person (a lone phone, flooding,
+  consent toggling, an area around one house). Known limit: several fake accounts at one spot can
+  reveal a fifth person, so the pilot stays invite-only and this goes to legal review.
+
 ## Weather warnings
 
 - **Source.** Kind `ipaws` reads FEMA's public IPAWS feed (`apps.fema.gov`): an index of current
