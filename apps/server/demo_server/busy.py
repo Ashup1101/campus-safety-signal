@@ -9,27 +9,16 @@ Nothing here is written to the database or logs.
 
 import math
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
 from datetime import timedelta
 
 from campus_safety.geo.place import distance_to_lines
+from campus_safety.official.look import BusyArea
 
 BLOCK_M = 60.0
 WINDOW = timedelta(minutes=10)
 MIN_PEOPLE = 5
 VERY_BUSY = 15
 Lines = tuple[tuple[tuple[float, float], ...], ...]  # (lon, lat) lines of one street block
-
-
-@dataclass(frozen=True)
-class BusyArea:
-    """A public place or stretch from the campus config: a polygon of (lat, lon), or a circle."""
-
-    id: str
-    name: str
-    polygon: tuple[tuple[float, float], ...] = ()
-    center: tuple[float, float] | None = None
-    radius_m: float = 0.0
 
 
 def nearest_block(blocks: Mapping[str, Lines], lat: float, lon: float) -> str | None:

@@ -184,3 +184,76 @@ def parse_map(raw: object) -> MapArea:
     if not _circle_inside(area.campus, area.service_area):
         raise LookError("map.campus: the circle must lie inside map.service_area")
     return area
+
+
+# Busy now (v25): public places where the app shows how busy it is right now. Areas and venues
+# only, never a business. A floor on size keeps an "area" from being one house or one room.
+MAX_BUSY_AREAS, MAX_AREA_NAME, MAX_POLYGON_POINTS = 30, 40, 20
+MIN_AREA_RADIUS_M, MAX_AREA_RADIUS_M = 50, 800
+MIN_AREA_M2, MAX_AREA_M2 = 5_000.0, 2_000_000.0
+_AREA_ID = re.compile(r"^[a-z][a-z0-9_]{0,39}$")
+
+
+@dataclass(frozen=True)
+class BusyArea:
+    """A polygon of (lat, lon) points, or a circle (center and radius)."""
+
+    id: str
+    name: str
+    polygon: tuple[LatLon, ...] = ()
+    center: LatLon | None = None
+    radius_m: float = 0.0
+
+
+def polygon_m2(ring: tuple[LatLon, ...]) -> float:
+    """Square meters inside a small (lat, lon) ring (flat-earth shoelace, fine at city size)."""
+    lat0 = math.radians(sum(p[0] for p in ring) / len(ring))
+    xy = [(lon * 111_320.0 * math.cos(lat0), lat * 111_320.0) for lat, lon in ring]
+    twice = sum(x1 * y2 - x2 * y1 for (x1, y1), (x2, y2) in zip(xy, xy[1:] + xy[:1], strict=True))
+    return abs(twice) / 2
+
+
+def _busy_area(at: str, raw: object, box: Box) -> BusyArea:
+    shapes = ({"id", "name", "polygon"}, {"id", "name", "center", "radius_m"})
+    if not isinstance(raw, dict) or set(raw) not in shapes:
+        raise LookError(f"{at}: must have id, name and either polygon or center and radius_m")
+    area_id, name = raw["id"], raw["name"]
+    if not isinstance(area_id, str) or not _AREA_ID.match(area_id):
+        raise LookError(f"{at}.id: lower-case letters, digits and _ (at most 40)")
+    if not isinstance(name, str) or not name.strip() or len(name) > MAX_AREA_NAME:
+        raise LookError(f"{at}.name: 1 to {MAX_AREA_NAME} characters")
+    if "polygon" in raw:
+        points = raw["polygon"]
+        if not isinstance(points, list) or not 3 <= len(points) <= MAX_POLYGON_POINTS:
+            raise LookError(f"{at}.polygon: 3 to {MAX_POLYGON_POINTS} [latitude, longitude] points")
+        ring = tuple(_point(f"{at}.polygon[{i}]", p) for i, p in enumerate(points))
+        if not all(_inside(p, box) for p in ring):
+            raise LookError(f"{at}.polygon: every point must lie inside map.service_area")
+        if not MIN_AREA_M2 <= polygon_m2(ring) <= MAX_AREA_M2:
+            raise LookError(
+                f"{at}.polygon: must cover {MIN_AREA_M2:,.0f} to {MAX_AREA_M2:,.0f} square meters"
+            )
+        return BusyArea(area_id, name.strip(), polygon=ring)
+    radius = raw["radius_m"]
+    if isinstance(radius, bool) or not isinstance(radius, int | float):
+        raise LookError(f"{at}.radius_m: must be meters")
+    if not MIN_AREA_RADIUS_M <= radius <= MAX_AREA_RADIUS_M:
+        raise LookError(f"{at}.radius_m: must be {MIN_AREA_RADIUS_M} to {MAX_AREA_RADIUS_M} m")
+    center = _point(f"{at}.center", raw["center"])
+    if not _inside(center, box):
+        raise LookError(f"{at}.center: must lie inside map.service_area")
+    return BusyArea(area_id, name.strip(), center=center, radius_m=float(radius))
+
+
+def parse_busy_areas(raw: object, area: MapArea) -> tuple[BusyArea, ...]:
+    if raw is None:
+        return ()
+    if not isinstance(raw, list) or len(raw) > MAX_BUSY_AREAS:
+        raise LookError(f"busy_areas: a list of at most {MAX_BUSY_AREAS} places")
+    found = tuple(
+        _busy_area(f"busy_areas[{i}]", entry, area.service_area) for i, entry in enumerate(raw)
+    )
+    ids = [a.id for a in found]
+    if len(set(ids)) != len(ids):
+        raise LookError("busy_areas: each id must be different")
+    return found

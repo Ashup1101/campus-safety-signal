@@ -15,7 +15,15 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import yaml
 
 from campus_safety import events
-from campus_safety.official.look import LookError, MapArea, Theme, parse_map, parse_theme
+from campus_safety.official.look import (
+    BusyArea,
+    LookError,
+    MapArea,
+    Theme,
+    parse_busy_areas,
+    parse_map,
+    parse_theme,
+)
 from campus_safety.official.weather import REFUSED_CODES
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -58,6 +66,7 @@ _TOP = {
     "resources",
     "contacts",
     "alert_sources",
+    "busy_areas",
 }
 _SOURCE = {"name", "kind", "enabled", "test_only", "all_clear_words", "category", "params"}
 CATEGORIES = ("emergency", "weather")
@@ -231,6 +240,7 @@ class CampusConfig:
     contacts: tuple[
         tuple[str, str, str], ...
     ] = ()  # (label, phone, public source URL); 911 is added by the apps
+    busy_areas: tuple[BusyArea, ...] = ()  # Busy now places: areas and venues, never businesses
 
     def public(self) -> dict[str, object]:
         """What the apps may show (public, before sign-in): names, look, map area and help links.
@@ -412,6 +422,7 @@ def parse(data: object, base: Path = ROOT) -> CampusConfig:
     seen: set[str] = set()
     try:
         theme, area = parse_theme(data.get("theme")), parse_map(data.get("map"))
+        busy_areas = parse_busy_areas(data.get("busy_areas"), area)
     except LookError as e:
         raise CampusConfigError(str(e)) from e
     return CampusConfig(
@@ -429,6 +440,7 @@ def parse(data: object, base: Path = ROOT) -> CampusConfig:
         event_nights=_event_nights(data.get("event_nights"), base),
         resources=_resources(data.get("resources")),
         contacts=_contacts(data.get("contacts")),
+        busy_areas=busy_areas,
     )
 
 
