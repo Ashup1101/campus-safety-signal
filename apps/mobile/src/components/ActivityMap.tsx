@@ -17,6 +17,8 @@ import {
 import tokens from "../shared/tokens.json";
 import type { MapLayer } from "../mapLayers";
 import { BusyOverlay } from "./BusyLayer";
+import { WeatherOverlay } from "./WeatherLayer";
+import type { warningLines } from "../mapLayers";
 
 // Native markers are costly on a phone: the newest dots only (the server sends newest first).
 export const MAX_DOTS = 150;
@@ -45,6 +47,7 @@ export function ActivityMap({
   students = [],
   layer = "activity",
   busy = null,
+  weather = [],
 }: {
   segments: Segments | null;
   window: TimeWindow;
@@ -54,6 +57,7 @@ export function ActivityMap({
   students?: Student[]; // parent screens: linked students sharing right now (never stored)
   layer?: MapLayer; // Activity draws streets, dots and labels; the other layers draw their own
   busy?: BusyNow | null; // Busy now: blocks and places with 5 or more students, as words
+  weather?: ReturnType<typeof warningLines>; // Weather: warnings in force with their areas
 }) {
   const campus = useCampus();
   const features = layer === "activity" ? (segments?.features ?? []) : [];
@@ -108,6 +112,7 @@ export function ActivityMap({
         </Marker>
       ))}
       {layer === "busy" && <BusyOverlay features={segments?.features ?? []} busy={busy} dark={dark} />}
+      {layer === "weather" && <WeatherOverlay lines={weather} dark={dark} />}
       {students
         .filter((s) => s.sharing === "on" && s.location)
         .map((s) => (
