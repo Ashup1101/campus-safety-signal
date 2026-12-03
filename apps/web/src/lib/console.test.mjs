@@ -1,7 +1,7 @@
 // Console page helpers (web only). Node runs the TypeScript file directly. Made-up numbers.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { alertName, commentQueueWords, downSources, stateWords, cadenceWords, errorWords, listState, mapNight, monthlyTotals, outcomeWords, trendZones, zoneLevels } from "./console.ts";
+import { alertName, busyHeadline, busyLevelWords, commentQueueWords, downSources, stateWords, cadenceWords, errorWords, listState, mapNight, monthlyTotals, outcomeWords, trendZones, zoneLevels } from "./console.ts";
 
 const forecast = (tonight) => ({
   tonight: { night: tonight, zones: [] },
@@ -143,4 +143,14 @@ test("the comment queue says why, when and the role only", () => {
     commentQueueWords({ state: "hidden", minutes_ago: 0, role: "student", open: false }),
     "Hidden: reports or a moderator. Posted just now by a student nearby (not shown). Comments are closed on this alert.",
   );
+});
+
+test("busy now in words: levels only, never a number under 5", () => {
+  assert.equal(busyLevelWords("busy"), "Busy");
+  assert.equal(busyLevelWords("very_busy"), "Very busy");
+  assert.equal(busyLevelWords(null), "Fewer than 5 sharing");
+  assert.equal(busyHeadline({ blocks: [], areas: [] }), "No place has 5 or more students sharing right now.");
+  const one = { id: "a", name: "Made-up strip", level: "busy" };
+  assert.equal(busyHeadline({ blocks: [], areas: [one] }), "1 place is busy now.");
+  assert.equal(busyHeadline({ blocks: [one], areas: [one] }), "2 places are busy now.");
 });

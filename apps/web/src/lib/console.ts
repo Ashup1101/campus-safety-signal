@@ -351,3 +351,26 @@ export interface WatchdogPause {
   until: string;
   reason: string;
 }
+
+// Busy now (v25): the console's list. Levels only; a configured place under 5 shows no level.
+export type BusyLevelWord = "busy" | "very_busy";
+export interface ConsoleBusy {
+  blocks: { id: string; name: string; level: BusyLevelWord }[];
+  areas: { id: string; name: string; level: BusyLevelWord }[];
+  updated: string;
+  places: { id: string; name: string; level: BusyLevelWord | null }[];
+}
+
+const BUSY_LEVEL_WORDS: Record<BusyLevelWord, string> = { busy: "Busy", very_busy: "Very busy" };
+
+/** A place's level in words; a place under 5 people sharing is never given a number. */
+export function busyLevelWords(level: BusyLevelWord | null): string {
+  return level ? BUSY_LEVEL_WORDS[level] : "Fewer than 5 sharing";
+}
+
+/** One line for the top of the list. */
+export function busyHeadline(busy: Pick<ConsoleBusy, "blocks" | "areas">): string {
+  const count = busy.blocks.length + busy.areas.length;
+  if (count === 0) return "No place has 5 or more students sharing right now.";
+  return `${count} ${count === 1 ? "place is" : "places are"} busy now.`;
+}
