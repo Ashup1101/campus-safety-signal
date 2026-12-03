@@ -41,6 +41,46 @@ contacts:
   - label: Crisis and Suicide Hotline
     tel: 812-855-5711
     source: https://protect.iu.edu/emergency-continuity/emergency-contacts/iub.html
+# Busy now (v25): public places where the app shows how busy it is right now, from students who
+# chose to share. Areas and venues only, never a business. A place shows only with 5+ people.
+# Points are [latitude, longitude]; a circle is center + radius_m (50 to 800 m). Positions are
+# approximate (read off a public map 2026-12-02); the owner checks them on the console map.
+busy_areas:
+  - id: kirkwood
+    name: Kirkwood Avenue
+    polygon: [[39.1661, -86.5332], [39.1671, -86.5332], [39.1671, -86.5265], [39.1661, -86.5265]]
+  - id: courthouse_square
+    name: Courthouse Square
+    center: [39.1672, -86.5344]
+    radius_m: 120
+  - id: showers_common
+    name: Showers Common
+    center: [39.1700, -86.5352]
+    radius_m: 100
+  - id: sample_gates
+    name: Sample Gates
+    center: [39.1676, -86.5258]
+    radius_m: 80
+  - id: dunn_meadow
+    name: Dunn Meadow
+    center: [39.1684, -86.5232]
+    radius_m: 100
+  - id: imu
+    name: Indiana Memorial Union
+    center: [39.1680, -86.5214]
+    radius_m: 120
+  - id: memorial_stadium
+    name: Memorial Stadium
+    center: [39.1808, -86.5256]
+    radius_m: 300
+  - id: assembly_hall
+    name: Assembly Hall
+    center: [39.1819, -86.5225]
+    radius_m: 150
+  - id: switchyard_park
+    name: Switchyard Park
+    center: [39.1555, -86.5370]
+    radius_m: 250
 alert_sources:
   # IU Notify alerts, as IU publishes them on its public alert page (all IU campuses on one page).
   - name: iu_rave_feed
