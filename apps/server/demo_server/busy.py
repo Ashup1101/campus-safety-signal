@@ -105,3 +105,30 @@ class PresenceTracker:
 
     def __len__(self) -> int:
         return len(self._seen)
+
+
+def band(people: int) -> str | None:
+    """The word for a count: nothing under MIN_PEOPLE, never the number itself."""
+    if people >= VERY_BUSY:
+        return "very_busy"
+    if people >= MIN_PEOPLE:
+        return "busy"
+    return None
+
+
+@dataclass(frozen=True)
+class BusyNow:
+    """What may leave the server: places with a band. No counts, no people, no points."""
+
+    blocks: dict[str, str]
+    areas: dict[str, str]
+    updated: datetime
+
+
+def busy_now(tracker: PresenceTracker, now: datetime) -> BusyNow:
+    blocks, areas = tracker.counts(now)
+    return BusyNow(
+        blocks={b: level for b, n in sorted(blocks.items()) if (level := band(n))},
+        areas={a: level for a, n in sorted(areas.items()) if (level := band(n))},
+        updated=now,
+    )

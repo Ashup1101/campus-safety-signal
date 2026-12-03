@@ -103,13 +103,18 @@ def test_the_campus_loader_names_a_bad_area() -> None:
         campus.parse(data)
 
 
-# Task 4: the presence tracker.
+# Tasks 4 and 5: the presence tracker and the 5-person rule.
 
 from datetime import UTC, datetime, timedelta  # noqa: E402
 
-from demo_server.busy import PresenceTracker  # noqa: E402
+from demo_server.busy import PresenceTracker, band, busy_now  # noqa: E402
 
 T0 = datetime(2026, 12, 5, 23, 0, tzinfo=UTC)
+
+
+def crowd(tracker: PresenceTracker, people: int, block: str, areas: tuple[str, ...] = ()) -> None:
+    for i in range(people):
+        assert tracker.check_in(f"{block}-{i}", block, areas, T0)
 
 
 def test_one_entry_per_person_and_one_check_in_per_three_minutes() -> None:
@@ -130,3 +135,34 @@ def test_places_are_forgotten_after_ten_minutes_or_on_withdraw() -> None:
     tracker.forget("acct-2")
     assert len(tracker) == 0
     tracker.forget("never-seen")  # harmless
+
+
+def test_bands_not_numbers() -> None:
+    assert [band(n) for n in (0, 1, 4, 5, 14, 15, 200)] == [
+        None,
+        None,
+        None,
+        "busy",
+        "busy",
+        "very_busy",
+        "very_busy",
+    ]
+
+
+def test_a_lone_person_or_four_people_never_show() -> None:
+    tracker = PresenceTracker()
+    tracker.check_in("only-one", "elm_100", ["park"], T0)
+    crowd(tracker, 4, "oak_200", ("field",))
+    now = busy_now(tracker, T0)
+    assert now.blocks == {} and now.areas == {}
+
+
+def test_five_show_as_busy_and_fifteen_as_very_busy_with_no_ids() -> None:
+    tracker = PresenceTracker()
+    crowd(tracker, 5, "oak_200", ("field",))
+    crowd(tracker, 15, "kirkwood_400", ("strip",))
+    now = busy_now(tracker, T0)
+    assert now.blocks == {"kirkwood_400": "very_busy", "oak_200": "busy"}
+    assert now.areas == {"field": "busy", "strip": "very_busy"}
+    assert "kirkwood_400-0" not in repr(now) and "oak_200-0" not in repr(now)
+    assert busy_now(tracker, T0 + timedelta(minutes=10)).blocks == {}  # all expired
