@@ -8,14 +8,17 @@ Nothing here is written to the database or logs.
 """
 
 import math
+from collections import Counter
 from collections.abc import Iterable, Mapping
-from datetime import timedelta
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
 
 from campus_safety.geo.place import distance_to_lines
 from campus_safety.official.look import BusyArea
 
 BLOCK_M = 60.0
 WINDOW = timedelta(minutes=10)
+MIN_GAP = timedelta(seconds=170)  # one check-in per 3 minutes, with a little timer slack
 MIN_PEOPLE = 5
 VERY_BUSY = 15
 Lines = tuple[tuple[tuple[float, float], ...], ...]  # (lon, lat) lines of one street block
@@ -56,3 +59,49 @@ def areas_at(areas: Iterable[BusyArea], lat: float, lon: float) -> list[str]:
         if in_polygon or in_circle:
             found.append(area.id)
     return found
+
+
+@dataclass(frozen=True)
+class _Seen:
+    block: str | None
+    areas: tuple[str, ...]
+    at: datetime
+
+
+@dataclass
+class PresenceTracker:
+    """Each consenting student's last place (block and areas, never the point), in memory only,
+    for WINDOW. One entry per account, so a person counts once wherever they check in from."""
+
+    _seen: dict[str, _Seen] = field(default_factory=dict)
+
+    def check_in(
+        self, account: str, block: str | None, areas: Iterable[str], now: datetime
+    ) -> bool:
+        """Record the place; False (no change) when the last check-in was under MIN_GAP ago."""
+        last = self._seen.get(account)
+        if last is not None and now - last.at < MIN_GAP:
+            return False
+        self._seen[account] = _Seen(block, tuple(areas), now)
+        return True
+
+    def forget(self, account: str) -> None:
+        self._seen.pop(account, None)
+
+    def expire(self, now: datetime) -> None:
+        for account in [a for a, seen in self._seen.items() if now - seen.at >= WINDOW]:
+            del self._seen[account]
+
+    def counts(self, now: datetime) -> tuple[Counter[str], Counter[str]]:
+        """Distinct people per block and per area in the last WINDOW (server-side only)."""
+        self.expire(now)
+        blocks: Counter[str] = Counter()
+        areas: Counter[str] = Counter()
+        for seen in self._seen.values():
+            if seen.block is not None:
+                blocks[seen.block] += 1
+            areas.update(set(seen.areas))
+        return blocks, areas
+
+    def __len__(self) -> int:
+        return len(self._seen)

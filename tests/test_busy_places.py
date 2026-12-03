@@ -101,3 +101,32 @@ def test_the_campus_loader_names_a_bad_area() -> None:
     }
     with pytest.raises(campus.CampusConfigError, match=r"busy_areas\[0\]\.radius_m"):
         campus.parse(data)
+
+
+# Task 4: the presence tracker.
+
+from datetime import UTC, datetime, timedelta  # noqa: E402
+
+from demo_server.busy import PresenceTracker  # noqa: E402
+
+T0 = datetime(2026, 12, 5, 23, 0, tzinfo=UTC)
+
+
+def test_one_entry_per_person_and_one_check_in_per_three_minutes() -> None:
+    tracker = PresenceTracker()
+    assert tracker.check_in("acct-1", "kirkwood_400", ["strip"], T0)
+    assert not tracker.check_in("acct-1", "third_400", [], T0 + timedelta(minutes=1))
+    assert tracker.check_in("acct-1", "third_400", [], T0 + timedelta(minutes=3))
+    blocks, areas = tracker.counts(T0 + timedelta(minutes=3))
+    assert blocks == {"third_400": 1} and not areas  # moved: counted once, at the new place
+    assert len(tracker) == 1
+
+
+def test_places_are_forgotten_after_ten_minutes_or_on_withdraw() -> None:
+    tracker = PresenceTracker()
+    tracker.check_in("acct-1", "kirkwood_400", [], T0)
+    tracker.check_in("acct-2", "kirkwood_400", [], T0 + timedelta(minutes=5))
+    assert tracker.counts(T0 + timedelta(minutes=10))[0] == {"kirkwood_400": 1}
+    tracker.forget("acct-2")
+    assert len(tracker) == 0
+    tracker.forget("never-seen")  # harmless
