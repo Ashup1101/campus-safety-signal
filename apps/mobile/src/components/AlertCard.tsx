@@ -33,6 +33,7 @@ import {
 import tokens from "../shared/tokens.json";
 import { toneColors } from "../alertTone";
 import { motionFor } from "../motion";
+import { AlertMap } from "./AlertMap";
 import { Stripe } from "./Scoreboard";
 
 const ICONS: Record<Tone, typeof ShieldAlert> = {
@@ -201,7 +202,12 @@ export function ThreadCard({
             </Pressable>
           )}
         </View>
-        <AreaSketch features={features} area={thread.area} accent={shown.accent} faint={dark ? "#c9bba9" : "#5c4f4a"} />
+        {live ? (
+          // A live alert gets the real map: street names, the named streets, and the reader's dot.
+          <AlertMap features={features} area={thread.area} accent={shown.accent} dark={dark} muted={dark ? "#c9bba9" : "#5c4f4a"} />
+        ) : (
+          <AreaSketch features={features} area={thread.area} accent={shown.accent} faint={dark ? "#c9bba9" : "#5c4f4a"} />
+        )}
         {children}
         {earlier.length > 0 && (
           <View className="mt-3 border-t pt-2" style={{ borderColor: shown.accent + "40" }}>
