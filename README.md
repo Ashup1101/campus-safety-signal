@@ -113,6 +113,24 @@ word for word; a thread closes only on the source's own all-clear word (`all_cle
 - **Feedback** (Settings): 1 to 1,000 characters, 5 a day per account, no location; the console
   Pilot tab lists it with the sender's role and time, never who sent it.
 
+## Live comments under an alert
+
+- **Who and when.** Students near the area an official alert names (checked once, location never
+  saved) may post short comments while the alert is live; everyone viewing the alert sees them at
+  once, labelled "student nearby" and unverified. Parents read along. Never pushed.
+- **Rules** (`configs/notes.yaml`, `comments:`): 140 characters, one every 2 minutes (5 on event
+  nights), 5 per alert. Names, descriptions of people, contact details, links and money requests
+  are refused with the reason; "it's safe / all clear / over" is refused before IU's all-clear;
+  alarming words are held for review. Street names are not treated as people's names.
+- **Spam watchdog.** Runs on our server (no outside AI sees students' words) and holds repeats,
+  near-copies, random letters and promotion; 3 in half an hour pause the person for 24 hours.
+- **Moderation.** 3 reports hide a comment; the console's Notes tab shows held and hidden comments,
+  hides or shows them, closes comments on one alert or everywhere, and lists watchdog pauses.
+- **Retention.** Comments and reports are deleted 24 hours after the alert closes.
+- **In the app.** The alert pop-up shows the named streets on a real map with your own dot (drawn
+  by the phone, never sent), then "Live from students nearby": confirmed notes as chips, comments
+  as chat bubbles, one-tap safety tags and a chat box.
+
 ## Weather warnings
 
 - **Source.** Kind `ipaws` reads FEMA's public IPAWS feed (`apps.fema.gov`): an index of current
