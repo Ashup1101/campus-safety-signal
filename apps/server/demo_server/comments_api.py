@@ -15,6 +15,7 @@ from starlette.concurrency import run_in_threadpool
 from campus_safety.geo.place import distance_to_lines
 from campus_safety.notes import comments as rules
 from campus_safety.notes.config import NotesConfig
+from campus_safety.notes.watchdog import Watchdog
 from demo_server import consents, limits, notes_api
 from demo_server.area import area_for
 from demo_server.store import Account, Store
@@ -69,6 +70,8 @@ def register(
     }
     names = {f["properties"]["id"]: f["properties"]["name"] for f in geojson["features"]}
     streets_ok = notes_api.names_except_streets(notes_api.street_words(geojson))
+    watchdog = Watchdog()  # the spam watchdog: holds junk, pauses repeat offenders
+    app.state.watchdog = watchdog
 
     def enabled() -> bool:
         return rules_cfg.enabled and store.setting("comments_enabled", "on") == "on"
@@ -118,10 +121,18 @@ def register(
         if verdict.state == "refused":
             log.info("comment refused")
             raise HTTPException(422, verdict.reason)
+        state = verdict.state
+        flagged, paused = watchdog.review(student.id, thread_id, body.text, now)
+        if flagged:
+            state = "held"  # a moderator decides; the poster sees "Held for review"
+            log.info("comment held by the watchdog: %s", ", ".join(flagged))
+        if paused:
+            store.ban(student.id, watchdog.paused[student.id][0])
+            log.info("an account was paused by the watchdog")
         comment_id = store.add_comment(
-            thread_id, student.id, body.text, verdict.state, bool(info["test_only"]), now
+            thread_id, student.id, body.text, state, bool(info["test_only"]), now
         )
-        log.info("comment saved as %s", verdict.state)
+        log.info("comment saved as %s", state)
         return {"comment": store.comment(comment_id), "test_only": bool(info["test_only"])}
 
     @app.post(
@@ -262,3 +273,30 @@ def register(
         store.set_setting("comments_enabled", state)
         log.info("comments switched %s", state)
         return {"enabled": enabled()}
+
+    @app.get("/api/console/watchdog")
+    def watchdog_list(_: Console) -> dict[str, Any]:
+        """People the watchdog paused from posting, and why; their role only, never a name."""
+        now = datetime.now(UTC)
+        paused = []
+        for account_id, (until, why) in list(watchdog.paused.items()):
+            if until <= now or not store.banned(account_id, now):
+                watchdog.lift(account_id)  # expired, or lifted another way
+                continue
+            account = store.account(account_id)
+            paused.append(
+                {
+                    "account": account_id,
+                    "role": account.role if account else "student",
+                    "until": until.isoformat(),
+                    "reason": why,
+                }
+            )
+        return {"paused": paused}
+
+    @app.post("/api/console/watchdog/{account_id}/lift")
+    def watchdog_lift(account_id: str, _: Console) -> dict[str, bool]:
+        store.ban(account_id, datetime.now(UTC))  # ends the pause now
+        watchdog.lift(account_id)
+        log.info("a watchdog pause was lifted by a moderator")
+        return {"lifted": True}

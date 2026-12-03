@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/client";
-import { commentQueueWords, type QueuedComment } from "@/lib/console";
+import { commentQueueWords, type QueuedComment, type WatchdogPause } from "@/lib/console";
 
 /** Moderation for live comments under alerts (v24): held and hidden comments, newest first, with
  * show or hide, closing comments on one alert, and the switch for all comments. Writers are never
@@ -13,6 +13,7 @@ export function ConsoleComments({ token }: { token: string }) {
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [confirmOff, setConfirmOff] = useState(false);
   const [done, setDone] = useState<string | null>(null);
+  const [paused, setPaused] = useState<WatchdogPause[]>([]);
 
   const load = useCallback(() => {
     api<{ enabled: boolean; comments: QueuedComment[] }>("/api/console/comments", token).then(
@@ -21,6 +22,10 @@ export function ConsoleComments({ token }: { token: string }) {
         setEnabled(found.enabled);
       },
       () => setQueue([]),
+    );
+    api<{ paused: WatchdogPause[] }>("/api/console/watchdog", token).then(
+      (found) => setPaused(found.paused),
+      () => setPaused([]),
     );
   }, [token]);
 
@@ -62,6 +67,29 @@ export function ConsoleComments({ token }: { token: string }) {
         )}
       </div>
       {done && <p role="status">{done}</p>}
+      <div className="space-y-2">
+        <h3 className="font-medium">Paused by the spam watchdog</h3>
+        {paused.length === 0 ? (
+          <p className="text-muted-foreground">Nobody is paused. The watchdog holds repeats, copies, random letters and promotion, and pauses someone after 3 in half an hour.</p>
+        ) : (
+          <ul className="divide-y rounded-field border">
+            {paused.map((p) => (
+              <li key={p.account} className="flex flex-wrap items-center gap-3 p-3">
+                <span className="flex-1">
+                  <span className="block">{p.reason}.</span>
+                  <span className="block text-caption text-muted-foreground">
+                    A {p.role} (not named), paused until{" "}
+                    {new Date(p.until).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}.
+                  </span>
+                </span>
+                <Button variant="outline" onClick={() => post(`/api/console/watchdog/${encodeURIComponent(p.account)}/lift`, "Pause lifted.")}>
+                  Lift the pause
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
       {queue === null && <p className="text-muted-foreground">Loading the review queue…</p>}
       {queue?.length === 0 && <p className="text-muted-foreground">No comments waiting for review.</p>}
       {queue && queue.length > 0 && (
