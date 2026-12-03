@@ -37,12 +37,13 @@ export const PRIVACY: LegalDoc = {
       paragraphs: [
         "Your location history. Live location is shared only when you turn sharing on, held in memory while a linked parent is viewing, and never saved.",
         "Check-in answers: your phone sends one word (in your home area, near home or on campus, or away) to the parent who asked, and it is not kept. Your home area stays on your phone.",
+        "Where you were for Busy now. If you turn Busy now on, your phone checks in every 3 minutes while the app is open. The server places the point on the nearest street block and any listed public place, then drops the point; only that place and the time stay in memory for 10 minutes, to count people. Nothing is written to a database or a log, and closing the app or turning Busy now off forgets you at once.",
       ],
     },
     {
       heading: "Consent",
       paragraphs: [
-        "Precise location, sharing with parents, community notes, digests and briefings each need your yes, asked when you first use them. You can say no and still get official alerts.",
+        "Precise location, sharing with parents, community notes, Busy now, digests and briefings each need your yes, asked when you first use them. Busy now is off until you say yes, and looking at the Busy now map never needs it. You can say no and still get official alerts.",
         "You can withdraw any consent in Settings; the feature stops at once.",
       ],
     },
@@ -104,6 +105,19 @@ export const TERMS: LegalDoc = {
       paragraphs: [
         "Students near the area named in a live alert may post short comments. They are unverified and are not official information: always follow the official alert.",
         "Comments may not name or describe people, share contact details or links, or say an area is safe before the official all-clear. Some comments wait for review, readers can report a comment, and campus police can hide comments or close them. Do not stay in an unsafe place to post.",
+      ],
+    },
+    {
+      heading: "Busy now",
+      paragraphs: [
+        "Busy now shows street blocks and public places where 5 or more students who chose to share are right now, as Busy or Very busy. It never shows who, never a number, and never names a business.",
+        "It is a rough picture from students who opted in, not a count of everyone there, and it says nothing about whether a place is safe. Do not use it to find or follow a person.",
+      ],
+    },
+    {
+      heading: "Weather on the map",
+      paragraphs: [
+        "The Weather layer draws the areas of National Weather Service warnings in force, taken from the warning itself. Always follow the official warning and local officials.",
       ],
     },
     {

@@ -33,3 +33,14 @@ test("the drafts describe live comments: what is kept, for how long, and the rul
   assert.match(terms, /unverified/);
   assert.match(terms, /safe before the official all-clear/);
 });
+
+test("the drafts describe Busy now and the weather layer (v25)", () => {
+  const privacy = JSON.stringify(PRIVACY);
+  const terms = JSON.stringify(TERMS);
+  assert.match(privacy, /Busy now/);
+  assert.match(privacy, /drops the point/);
+  assert.match(privacy, /10 minutes/);
+  assert.match(terms, /5 or more students/);
+  assert.match(terms, /never names a business/);
+  assert.match(terms, /Weather on the map/);
+});
