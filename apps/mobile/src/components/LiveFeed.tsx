@@ -258,7 +258,7 @@ function ChatBar({
           accessibilityLabel="Your comment"
           value={text}
           onChangeText={setText}
-          placeholder="What do you see? Keep it short"
+          placeholder="Share a calm, helpful update (like a closed road)"
           placeholderTextColor={muted}
           multiline
           maxLength={limit + 20}
