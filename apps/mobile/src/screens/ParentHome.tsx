@@ -3,6 +3,8 @@ import { useEffect, useState } from "react";
 import { Pressable, ScrollView, Text, View, useColorScheme } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ActivityMap } from "../components/ActivityMap";
+import { LayerSwitch } from "../components/LayerSwitch";
+import type { MapLayer } from "../mapLayers";
 import { AlertPopup, shownAlerts } from "../components/AlertPopup";
 import { popupFor } from "../popup";
 import { prefsFrom } from "../notificationChoices";
@@ -81,6 +83,7 @@ export function ParentHome({
   const [mail, setMail] = useState<MailboxMessage[]>([]);
   const [clock, setClock] = useState<Clock | null>(null);
   const [chosen, setChosen] = useState<TimeWindow | null>(null);
+  const [layer, setLayer] = useState<MapLayer>("activity");
   // The live alert pop-up: on a new live alert, and on opening the app during one (once per message).
   const [popupId, setPopupId] = useState<string | null>(null);
   const [showNotes, setShowNotes] = useState(true); // Settings → Notifications → notes
@@ -315,6 +318,7 @@ export function ParentHome({
         <Text accessibilityRole="header" className={ui.section}>
           Around campus
         </Text>
+        <LayerSwitch layer={layer} onChange={setLayer} />
         {mapView === "loading" ? (
           <SkeletonMap />
         ) : mapView === "error" ? (
@@ -323,22 +327,24 @@ export function ParentHome({
           </View>
         ) : (
           <View className="mt-3 h-80 overflow-hidden rounded-card">
-            <ActivityMap segments={segments} window={window} dark={dark} onSelect={() => {}} points={points} students={students} />
+            <ActivityMap segments={segments} window={window} dark={dark} onSelect={() => {}} points={points} students={students} layer={layer} />
           </View>
         )}
-        <View className="mt-2 flex-row self-start rounded-full bg-muted p-1 dark:bg-muted-dark">
-          {(["late_night", "event_night", ...(withTonight ? (["tonight"] as const) : [])] as const).map((w) => (
-            <Pressable
-              key={w}
-              accessibilityRole="button"
-              accessibilityState={{ selected: w === window }}
-              onPress={() => setChosen(w)}
-              className={`min-h-11 justify-center rounded-full px-4 ${w === window ? "bg-card dark:bg-card-dark" : ""}`}
-            >
-              <Text className="text-sm text-foreground dark:text-foreground-dark">{CHIPS[w]}</Text>
-            </Pressable>
-          ))}
-        </View>
+        {layer === "activity" && (
+          <View className="mt-2 flex-row self-start rounded-full bg-muted p-1 dark:bg-muted-dark">
+            {(["late_night", "event_night", ...(withTonight ? (["tonight"] as const) : [])] as const).map((w) => (
+              <Pressable
+                key={w}
+                accessibilityRole="button"
+                accessibilityState={{ selected: w === window }}
+                onPress={() => setChosen(w)}
+                className={`min-h-11 justify-center rounded-full px-4 ${w === window ? "bg-card dark:bg-card-dark" : ""}`}
+              >
+                <Text className="text-sm text-foreground dark:text-foreground-dark">{CHIPS[w]}</Text>
+              </Pressable>
+            ))}
+          </View>
+        )}
         <AreaCheck token={token} window={window} />
         <Text accessibilityRole="header" className={ui.section}>
           Get help

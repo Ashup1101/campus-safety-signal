@@ -14,6 +14,7 @@ import {
   type TimeWindow,
 } from "../shared/api";
 import tokens from "../shared/tokens.json";
+import type { MapLayer } from "../mapLayers";
 
 // Native markers are costly on a phone: the newest dots only (the server sends newest first).
 export const MAX_DOTS = 150;
@@ -40,6 +41,7 @@ export function ActivityMap({
   onSelect,
   points = null,
   students = [],
+  layer = "activity",
 }: {
   segments: Segments | null;
   window: TimeWindow;
@@ -47,9 +49,10 @@ export function ActivityMap({
   onSelect: (feature: SegmentFeature) => void;
   points?: IncidentPoints | null;
   students?: Student[]; // parent screens: linked students sharing right now (never stored)
+  layer?: MapLayer; // Activity draws streets, dots and labels; the other layers draw their own
 }) {
   const campus = useCampus();
-  const features = segments?.features ?? [];
+  const features = layer === "activity" ? (segments?.features ?? []) : [];
   const tone = dark ? "dark" : "light";
   return (
     <MapView
@@ -84,7 +87,7 @@ export function ActivityMap({
           </Fragment>
         ));
       })}
-      {(points?.features ?? []).slice(0, MAX_DOTS).map((p, i) => (
+      {(layer === "activity" ? (points?.features ?? []) : []).slice(0, MAX_DOTS).map((p, i) => (
         <Marker
           key={`${p.properties.day}-${p.properties.precision}-${p.geometry.coordinates.join(",")}-${i}`}
           coordinate={{ latitude: p.geometry.coordinates[1], longitude: p.geometry.coordinates[0] }}
