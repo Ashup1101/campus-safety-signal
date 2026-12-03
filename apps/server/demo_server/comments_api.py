@@ -68,6 +68,7 @@ def register(
         for f in geojson["features"]
     }
     names = {f["properties"]["id"]: f["properties"]["name"] for f in geojson["features"]}
+    streets_ok = notes_api.names_except_streets(notes_api.street_words(geojson))
 
     def enabled() -> bool:
         return rules_cfg.enabled and store.setting("comments_enabled", "on") == "on"
@@ -113,7 +114,7 @@ def register(
         )
         if last is not None and (now - last).total_seconds() < wait:
             raise HTTPException(429, f"One comment every {wait // 60} minutes. Please wait.")
-        verdict = rules.check_comment(body.text, True, cfg, notes_api._names)
+        verdict = rules.check_comment(body.text, True, cfg, streets_ok)
         if verdict.state == "refused":
             log.info("comment refused")
             raise HTTPException(422, verdict.reason)

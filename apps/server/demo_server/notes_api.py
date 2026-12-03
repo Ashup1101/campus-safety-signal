@@ -3,6 +3,7 @@ all-clear) to an alert thread; the phone's location is checked in memory and nev
 read only. Text is filtered server side and never logged; logs carry outcomes only."""
 
 import logging
+import re
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any
@@ -25,6 +26,30 @@ LABEL = "Community notes (unverified)"
 PSEUDONYM = "IU student nearby"
 BAN_LENGTH = timedelta(days=7)
 names_detector: text_filter.Names | None = None  # Presidio on first use; tests set a fake
+
+
+_STREET_WORD = re.compile(r"[A-Za-z][A-Za-z'-]+")
+
+
+def street_words(geojson: dict[str, Any]) -> frozenset[str]:
+    """Every word in the map's street names ("E Kirkwood Ave, 400 block (Grant to Dunn)" gives
+    kirkwood, grant, dunn...), lower-cased. A detected "name" made only of these is a street."""
+    return frozenset(
+        w.lower()
+        for f in geojson["features"]
+        for w in _STREET_WORD.findall(f["properties"]["name"])
+    )
+
+
+def names_except_streets(words: frozenset[str]) -> text_filter.Names:
+    """The names detector, minus names that are street names: "7th and Dunn" is a place."""
+
+    def found(text: str) -> list[str]:
+        return [
+            n for n in _names(text) if not all(w.lower() in words for w in _STREET_WORD.findall(n))
+        ]
+
+    return found
 
 
 def _names(text: str) -> list[str]:
@@ -56,6 +81,7 @@ def register(
     Me = Annotated[Account, Depends(me)]
     Console = Annotated[Any, Depends(console)]
     names = {f["properties"]["id"]: f["properties"]["name"] for f in geojson["features"]}
+    streets_ok = names_except_streets(street_words(geojson))
     lines = {
         f["properties"]["id"]: tuple(
             tuple((float(x), float(y)) for x, y in line) for line in f["geometry"]["coordinates"]
@@ -101,7 +127,7 @@ def register(
             raise HTTPException(400, refusal)
         state = "pending"
         if text:
-            verdict = text_filter.check(text, cfg, _names)
+            verdict = text_filter.check(text, cfg, streets_ok)
             if verdict.outcome == "blocked":
                 log.info("note text blocked: %s", verdict.reason)
                 raise HTTPException(400, verdict.reason)

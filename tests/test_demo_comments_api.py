@@ -204,3 +204,18 @@ def test_the_console_moderates_closes_and_switches_comments_off(
         assert client.post("/api/console/comments-switch/on", headers=desk).json() == {
             "enabled": True
         }
+
+
+def test_street_names_are_not_refused_as_peoples_names(
+    api: tuple[Any, TestClient], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, client = api
+    # A detector that, like Presidio, takes some street names for people's names.
+    monkeypatch.setattr(
+        notes_api,
+        "names_detector",
+        lambda text: [n for n in ("Kirkwood", "Jordan Avery") if n in text],
+    )
+    assert comment(client, "student_sam", "Police tape across Kirkwood").status_code == 201
+    person = comment(client, "student_alex", "Jordan Avery is outside")
+    assert person.status_code == 422 and person.json()["detail"] == "Please leave out names."
