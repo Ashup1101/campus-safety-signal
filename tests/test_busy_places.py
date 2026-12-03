@@ -1,8 +1,8 @@
 """Busy now (v25 Task 2): a point lands on its nearest block within 60 m and inside configured
 areas. Made-up places."""
 
+from campus_safety.busy import areas_at, nearest_block
 from campus_safety.official.look import BusyArea
-from demo_server.busy import areas_at, nearest_block
 
 BLOCKS = {
     "kirkwood_400": (((-86.5310, 39.16655), (-86.5280, 39.16655)),),
@@ -107,7 +107,7 @@ def test_the_campus_loader_names_a_bad_area() -> None:
 
 from datetime import UTC, datetime, timedelta  # noqa: E402
 
-from demo_server.busy import PresenceTracker, band, busy_now  # noqa: E402
+from campus_safety.busy import PresenceTracker, band, busy_now  # noqa: E402
 
 T0 = datetime(2026, 12, 5, 23, 0, tzinfo=UTC)
 
