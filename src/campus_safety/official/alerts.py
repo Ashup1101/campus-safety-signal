@@ -34,6 +34,7 @@ class OfficialAlert:
     sender_name: str | None = None
     expires_at: datetime | None = None
     references: tuple[str, ...] = ()
+    polygons: tuple[tuple[tuple[float, float], ...], ...] = ()  # (lat, lon) rings, weather only
 
     @property
     def test_only(self) -> bool:

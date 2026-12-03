@@ -183,4 +183,5 @@ class ReplaySource(QueueSource):
             event=item.event,
             sender_name=item.sender_name,
             expires_at=ends,
+            polygons=item.polygons,
         )
