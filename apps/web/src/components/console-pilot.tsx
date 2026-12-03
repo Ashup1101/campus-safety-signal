@@ -26,6 +26,7 @@ const KIND_WORDS: Record<string, string> = {
   briefings: "Event-night briefings",
   push: "Alerts when the app is closed",
   background_location: "Location while the app is closed",
+  busy_now: "Busy now check-ins",
 };
 interface Feedback {
   role: string;

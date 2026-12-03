@@ -22,7 +22,10 @@ KINDS = (
     "briefings",
     "push",
     "background_location",
+    "busy_now",  # v25: anonymous check-ins for the Busy now map layer; asked, never assumed
 )
+# Consents the built-in demo personas do not get automatically: they too must say yes first.
+ALWAYS_ASK = frozenset({"busy_now"})
 
 
 class Choice(BaseModel):
@@ -44,6 +47,8 @@ def granted(store: Store, account_id: str, kind: str) -> bool:
 def allowed(store: Store, account: Account, kind: str) -> bool:
     """Built-in demo personas were set up with every consent; accounts people create themselves
     must say yes first."""
+    if kind in ALWAYS_ASK:
+        return granted(store, account.id, kind)
     return not account.self_service or granted(store, account.id, kind)
 
 

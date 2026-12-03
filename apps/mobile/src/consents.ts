@@ -1,7 +1,7 @@
 // The person's consent choices, kept on the server (with version and time).
 import { api, apiSend } from "./client";
 
-export type ConsentKind = "location_precise" | "sharing" | "notes" | "digests" | "briefings" | "push" | "background_location";
+export type ConsentKind = "location_precise" | "sharing" | "notes" | "digests" | "briefings" | "push" | "background_location" | "busy_now";
 export type ConsentState = "not_asked" | "granted" | "declined" | "withdrawn";
 
 export interface Consent {
@@ -34,6 +34,10 @@ export const CONSENT_TEXT: Record<ConsentKind, { title: string; body: string }> 
   background_location: {
     title: "Keep heads-ups and \"Arrived home\" working when the app is closed?",
     body: "Only while you have started Share until I'm home or a heads-up session, and never longer than 2 hours. Your location stays on this phone; your family hears only \"arrived home\" or the street name of a heads-up. Never saved.",
+  },
+  busy_now: {
+    title: "Help show which places are busy right now?",
+    body: "While the app is open, your phone checks in every few minutes so the map can show busy blocks and venues. Only places with 5 or more students show, as Busy or Very busy, never who. Your location is used once per check-in and never saved. Turn it off any time.",
   },
   push: {
     title: "Get alerts on this phone, even when the app is closed?",
