@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createHmac } from "node:crypto";
-import { activeWindows, allowedTags, BAND_WORDS, bandResultText, okResultText, hmacSha256Hex, reachedHomeOnEventNight, signBand, THREAD_GAP_MS, areaSketch, bandOf, metersBetween, areaStreets, canOpenConsole, checkInText, daysLabel, hasTonight, pointText, threadsOf, tonightMethod, weatherWords } from "./api.ts";
+import { activeWindows, allowedTags, BAND_WORDS, bandResultText, okResultText, hmacSha256Hex, reachedHomeOnEventNight, signBand, THREAD_GAP_MS, areaSketch, bandOf, metersBetween, areaStreets, canOpenConsole, checkInText, daysLabel, hasTonight, pointText, threadsOf, tonightMethod, weatherWords, commentThread, minutesAgo, commentOutcome } from "./api.ts";
 
 const NOW = Date.parse("2026-11-01T06:00:00Z");
 const at = (minutesAgo) => new Date(NOW - minutesAgo * 60_000).toISOString();
@@ -247,4 +247,22 @@ test("an expired or cancelled warning closes its card, even after a reload", () 
 test("other alerts have no weather words", () => {
   const [thread] = threadsOf([wx("Severe", { event: undefined, kind: "web_page" })]);
   assert.equal(weatherWords(thread, "UTC"), null);
+});
+
+test("live comment messages name their thread; other messages do not", () => {
+  assert.equal(commentThread({ type: "comment", comment: { thread_id: "t1" } }), "t1");
+  assert.equal(commentThread({ type: "comment_hidden", thread_id: "t2", id: 3 }), "t2");
+  assert.equal(commentThread({ type: "comments_closed", thread_id: "t3", open: false }), "t3");
+  assert.equal(commentThread({ type: "notes_changed", thread_id: "t1" }), null);
+});
+
+test("comment times and outcomes read as plain words", () => {
+  assert.equal(minutesAgo(0), "just now");
+  assert.equal(minutesAgo(1), "1 min ago");
+  assert.equal(minutesAgo(12), "12 min ago");
+  assert.equal(commentOutcome(201), "Posted.");
+  assert.match(commentOutcome(202), /Held for review/);
+  assert.match(commentOutcome(400, "not near this area"), /near the area named in the alert/);
+  assert.equal(commentOutcome(422, "Please leave out phone numbers."), "Please leave out phone numbers.");
+  assert.equal(commentOutcome(500), "Could not post right now.");
 });

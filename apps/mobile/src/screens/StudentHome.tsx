@@ -15,6 +15,7 @@ import { AlertBanner, CheckInControls, ThreadCard } from "../components/AlertCar
 import { CheckingInBadge } from "../components/CheckingInBadge";
 import { AreaCheck } from "../components/AreaCheck";
 import { CommunityNotes } from "../components/CommunityNotes";
+import { LiveComments } from "../components/LiveComments";
 import { Survey } from "../components/Survey";
 import { Inbox, type MailboxMessage } from "../components/Inbox";
 import { Scoreboard } from "../components/Scoreboard";
@@ -34,6 +35,7 @@ import { pressed, ui } from "../components/ui";
 import { notifyAreYouOk, onAreYouOkAnswer, registerAreYouOk } from "../notifications";
 import { HOME, HOME_RADIUS_M, distance, highSegmentHere, type LatLon } from "../geo";
 import {
+  commentThread,
   activeWindows,
   hasTonight,
   levelFor,
@@ -144,6 +146,7 @@ export function StudentHome({
   const [mail, setMail] = useState<MailboxMessage[]>([]);
   const [chosen, setChosen] = useState<TimeWindow | null>(null);
   const [notesVersion, setNotesVersion] = useState<Record<string, number>>({});
+  const [commentsVersion, setCommentsVersion] = useState<Record<string, number>>({});
   const [selected, setSelected] = useState<SegmentFeature | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [phase, setPhase] = useState<LoadPhase>("loading");
@@ -250,6 +253,13 @@ export function StudentHome({
       case "notes_changed":
         setNotesVersion((v) => ({ ...v, [message.thread_id]: (v[message.thread_id] ?? 0) + 1 }));
         break;
+      case "comment":
+      case "comment_hidden":
+      case "comments_closed": {
+        const thread = commentThread(message);
+        if (thread) setCommentsVersion((v) => ({ ...v, [thread]: (v[thread] ?? 0) + 1 }));
+        break;
+      }
     }
   });
 
@@ -399,13 +409,22 @@ export function StudentHome({
         }}
         notes={
           popupThread && showNotes && (
-            <CommunityNotes
-              token={token}
-              threadId={popupThread.id}
-              version={(notesVersion[popupThread.id] ?? 0) + (notesVersion["*"] ?? 0)}
-              muted={muted}
-              student={{ live: popupThread.live, closed: popupThread.closed }}
-            />
+            <>
+              <CommunityNotes
+                token={token}
+                threadId={popupThread.id}
+                version={(notesVersion[popupThread.id] ?? 0) + (notesVersion["*"] ?? 0)}
+                muted={muted}
+                student={{ live: popupThread.live, closed: popupThread.closed }}
+              />
+              <LiveComments
+                token={token}
+                threadId={popupThread.id}
+                version={commentsVersion[popupThread.id] ?? 0}
+                muted={muted}
+                live={popupThread.live}
+              />
+            </>
           )
         }
       >
@@ -432,13 +451,22 @@ export function StudentHome({
                       onSend={(state, place) => send({ type: "check_in", thread_id: thread.id, state, place })}
                     />
                   )}
-                  <CommunityNotes
-                    token={token}
-                    threadId={thread.id}
-                    version={(notesVersion[thread.id] ?? 0) + (notesVersion["*"] ?? 0)}
-                    muted={dark ? "#c9bba9" : "#5c4f4a"}
-                    student={{ live: thread.live, closed: thread.closed }}
-                  />
+                  <>
+                    <CommunityNotes
+                      token={token}
+                      threadId={thread.id}
+                      version={(notesVersion[thread.id] ?? 0) + (notesVersion["*"] ?? 0)}
+                      muted={dark ? "#c9bba9" : "#5c4f4a"}
+                      student={{ live: thread.live, closed: thread.closed }}
+                    />
+                    <LiveComments
+                      token={token}
+                      threadId={thread.id}
+                      version={commentsVersion[thread.id] ?? 0}
+                      muted={dark ? "#c9bba9" : "#5c4f4a"}
+                      live={thread.live}
+                    />
+                  </>
                 </ThreadCard>
             ))}
           </>
@@ -572,13 +600,22 @@ export function StudentHome({
                   onSend={(state, place) => send({ type: "check_in", thread_id: thread.id, state, place })}
                 />
               )}
-              <CommunityNotes
-                token={token}
-                threadId={thread.id}
-                version={(notesVersion[thread.id] ?? 0) + (notesVersion["*"] ?? 0)}
-                muted={dark ? "#c9bba9" : "#5c4f4a"}
-                student={{ live: thread.live, closed: thread.closed }}
-              />
+              <>
+                <CommunityNotes
+                  token={token}
+                  threadId={thread.id}
+                  version={(notesVersion[thread.id] ?? 0) + (notesVersion["*"] ?? 0)}
+                  muted={dark ? "#c9bba9" : "#5c4f4a"}
+                  student={{ live: thread.live, closed: thread.closed }}
+                />
+                <LiveComments
+                  token={token}
+                  threadId={thread.id}
+                  version={commentsVersion[thread.id] ?? 0}
+                  muted={dark ? "#c9bba9" : "#5c4f4a"}
+                  live={thread.live}
+                />
+              </>
             </ThreadCard>
           ))
         )}
