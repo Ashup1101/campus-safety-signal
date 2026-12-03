@@ -24,10 +24,10 @@ from typing import Any, Protocol
 
 from campus_safety import events
 from campus_safety.alerts.rules import Draft
+from campus_safety.busy import BusyPlaces
 from campus_safety.official.alerts import OfficialAlert
 from demo_server import consents, signing
 from demo_server.area import area_for
-from demo_server.busy import BusyPlaces
 from demo_server.mailbox import MailboxChannel
 from demo_server.store import Account, Store, polygon_rings
 from demo_server.threads import Threads

@@ -28,7 +28,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from campus_safety import events
+from campus_safety import busy, events
 from campus_safety.alerts.rules import Draft
 from campus_safety.geo.place import distance_to_lines
 from campus_safety.lake.storage import open_lake
@@ -41,7 +41,6 @@ from demo_server import (
     activity,
     ask,
     auth,
-    busy,
     comments_api,
     consents,
     console_api,
