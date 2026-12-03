@@ -6,6 +6,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, Pressable, ScrollView, Text, View, useColorScheme } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ActivityMap } from "../components/ActivityMap";
+import { LayerSwitch } from "../components/LayerSwitch";
+import type { MapLayer } from "../mapLayers";
 import { AlertPopup, shownAlerts } from "../components/AlertPopup";
 import { popupFor } from "../popup";
 import { prefsFrom } from "../notificationChoices";
@@ -28,7 +30,7 @@ import { api, useCampus, useSocket, type Session } from "../client";
 import { homeArea, reassurance, signingKey } from "../home";
 import { AreYouOk } from "../components/AreYouOk";
 import { ConsentSheet } from "../components/ConsentSheet";
-import { checkInDue } from "../busyNow";
+import { askBusyConsent, checkInDue } from "../busyNow";
 import { consentsApi, type ConsentKind, type ConsentState } from "../consents";
 import { answerBand } from "../signing";
 import { BackgroundSession } from "../components/BackgroundSession";
@@ -136,6 +138,11 @@ export function StudentHome({
     if (granted) current.then?.();
   };
   const locationOk = consent.location_precise === "granted";
+  // Opening Busy now asks once whether to help count (looking never needs a yes).
+  const pickLayer = (next: MapLayer) => {
+    setLayer(next);
+    if (askBusyConsent("student", consent.busy_now ?? "unknown", next)) setAsking({ kind: "busy_now" });
+  };
   const [sharing, setSharing] = useState<Sharing>("off");
   const [untilHome, setUntilHome] = useState(false);
   const [alerts, setAlerts] = useState<Alert[]>([]);
@@ -146,6 +153,7 @@ export function StudentHome({
   const [points, setPoints] = useState<IncidentPoints | null>(null);
   const [mail, setMail] = useState<MailboxMessage[]>([]);
   const [chosen, setChosen] = useState<TimeWindow | null>(null);
+  const [layer, setLayer] = useState<MapLayer>("activity");
   const [notesVersion, setNotesVersion] = useState<Record<string, number>>({});
   const [commentsVersion, setCommentsVersion] = useState<Record<string, number>>({});
   const [selected, setSelected] = useState<SegmentFeature | null>(null);
@@ -509,6 +517,7 @@ export function StudentHome({
           Around campus
         </Text>
         <Scoreboard tonight={tonight} windowLabel={windowLabel} dark={dark} />
+        <LayerSwitch layer={layer} onChange={pickLayer} />
         {mapView === "loading" ? (
           <SkeletonMap />
         ) : mapView === "error" ? (
@@ -517,20 +526,22 @@ export function StudentHome({
           </View>
         ) : (
           <View className="mt-3 h-80 overflow-hidden rounded-card">
-            <ActivityMap segments={segments} window={window} dark={dark} onSelect={setSelected} points={points} />
+            <ActivityMap segments={segments} window={window} dark={dark} onSelect={setSelected} points={points} layer={layer} />
           </View>
         )}
-        <View className="mt-2 flex-row self-start rounded-full bg-muted p-1 dark:bg-muted-dark">
-          <Chip label="Late nights" active={window === "late_night"} onPress={() => setChosen("late_night")} />
-          <Chip label="Event nights" active={window === "event_night"} onPress={() => setChosen("event_night")} />
-          {withTonight && <Chip label="Tonight" active={window === "tonight"} onPress={() => setChosen("tonight")} />}
-        </View>
-        {window === "tonight" && (
+        {layer === "activity" && (
+          <View className="mt-2 flex-row self-start rounded-full bg-muted p-1 dark:bg-muted-dark">
+            <Chip label="Late nights" active={window === "late_night"} onPress={() => setChosen("late_night")} />
+            <Chip label="Event nights" active={window === "event_night"} onPress={() => setChosen("event_night")} />
+            {withTonight && <Chip label="Tonight" active={window === "tonight"} onPress={() => setChosen("tonight")} />}
+          </View>
+        )}
+        {layer === "activity" && window === "tonight" && (
           <Text className="mt-2 text-xs text-muted-foreground dark:text-muted-foreground-dark">
             Expected from city calls for service (calls are not crimes). Made by: {tonightMethod(segments)}.
           </Text>
         )}
-        {selected && (
+        {selected && layer === "activity" && (
           <Pressable accessibilityRole="button" onPress={() => setSelected(null)} className={ui.card} style={pressed}>
             <Text className="font-semibold text-foreground dark:text-foreground-dark">
               {selected.properties.name}
