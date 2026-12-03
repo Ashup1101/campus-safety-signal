@@ -3,7 +3,7 @@ import { homeFor } from "../campus";
 import * as Notifications from "expo-notifications";
 import { House, LogOut, MapPin, PauseCircle, Settings as SettingsIcon, Shield } from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Pressable, ScrollView, Text, View, useColorScheme } from "react-native";
+import { AppState, Pressable, ScrollView, Text, View, useColorScheme } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ActivityMap } from "../components/ActivityMap";
 import { AlertPopup, shownAlerts } from "../components/AlertPopup";
@@ -28,6 +28,7 @@ import { api, useCampus, useSocket, type Session } from "../client";
 import { homeArea, reassurance, signingKey } from "../home";
 import { AreYouOk } from "../components/AreYouOk";
 import { ConsentSheet } from "../components/ConsentSheet";
+import { checkInDue } from "../busyNow";
 import { consentsApi, type ConsentKind, type ConsentState } from "../consents";
 import { answerBand } from "../signing";
 import { BackgroundSession } from "../components/BackgroundSession";
@@ -304,6 +305,42 @@ export function StudentHome({
   useEffect(() => {
     latest.current = { sharing, untilHome, viewers, segments, clock };
   });
+
+  // Busy now (v25): while the app is on screen and the student said yes, one check-in every 3
+  // minutes. The point goes out once and the server drops it after placing it on a block.
+  const busyOk = consent.busy_now === "granted";
+  const lastBusy = useRef<number | null>(null);
+  useEffect(() => {
+    if (!busyOk) {
+      lastBusy.current = null;
+      return;
+    }
+    let appState: string = AppState.currentState ?? "unknown";
+    let stopped = false;
+    const tick = async () => {
+      if (!checkInDue(true, appState, lastBusy.current, Date.now())) return;
+      lastBusy.current = Date.now();
+      let point = here.current;
+      if (!point) {
+        const permission = await Location.requestForegroundPermissionsAsync().catch(() => null);
+        if (!permission?.granted) return;
+        const found = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }).catch(() => null);
+        point = found ? { lat: found.coords.latitude, lon: found.coords.longitude } : null;
+      }
+      if (point && !stopped && appState === "active") send({ type: "presence", lat: point.lat, lon: point.lon });
+    };
+    const watcher = AppState.addEventListener("change", (next) => {
+      appState = next;
+      if (next === "active") void tick();
+    });
+    void tick();
+    const timer = setInterval(() => void tick(), 15_000);
+    return () => {
+      stopped = true;
+      watcher.remove();
+      clearInterval(timer);
+    };
+  }, [busyOk, send]);
 
   // A parent just opened their screen while sharing is on: send where we are once.
   useEffect(() => {
