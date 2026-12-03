@@ -5,6 +5,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { ActivityMap } from "../components/ActivityMap";
 import { LayerSwitch } from "../components/LayerSwitch";
 import { BusyLegend } from "../components/BusyLayer";
+import { WeatherLegend } from "../components/WeatherLayer";
+import { warningLines } from "../mapLayers";
 import type { MapLayer } from "../mapLayers";
 import { AlertPopup, shownAlerts } from "../components/AlertPopup";
 import { popupFor } from "../popup";
@@ -34,6 +36,8 @@ import {
   type Clock,
   type IncidentPoints,
   type BusyNow,
+  type OpenWarning,
+  campusTime,
   type Segments,
   type Student,
   type TimeWindow,
@@ -90,6 +94,12 @@ export function ParentHome({
   useEffect(() => {
     if (layer === "busy") api<BusyNow>("/api/busy", token).then(setBusy, () => {});
   }, [layer, token]);
+  // Weather: warnings in force with their areas, refreshed when an alert arrives.
+  const [warnings, setWarnings] = useState<OpenWarning[]>([]);
+  useEffect(() => {
+    if (layer === "weather") api<{ warnings: OpenWarning[] }>("/api/weather/open", token).then((r) => setWarnings(r.warnings), () => {});
+  }, [layer, token, alerts.length]);
+  const weather = warningLines(warnings, (iso) => campusTime(iso, campus.timezone), Date.now());
   // The live alert pop-up: on a new live alert, and on opening the app during one (once per message).
   const [popupId, setPopupId] = useState<string | null>(null);
   const [showNotes, setShowNotes] = useState(true); // Settings → Notifications → notes
@@ -336,10 +346,11 @@ export function ParentHome({
           </View>
         ) : (
           <View className="mt-3 h-80 overflow-hidden rounded-card">
-            <ActivityMap segments={segments} window={window} dark={dark} onSelect={() => {}} points={points} students={students} layer={layer} busy={busy} />
+            <ActivityMap segments={segments} window={window} dark={dark} onSelect={() => {}} points={points} students={students} layer={layer} busy={busy} weather={weather} />
           </View>
         )}
         {layer === "busy" && mapView !== "loading" && mapView !== "error" && <BusyLegend busy={busy} dark={dark} />}
+        {layer === "weather" && mapView !== "loading" && mapView !== "error" && <WeatherLegend lines={weather} dark={dark} />}
         {layer === "activity" && (
           <View className="mt-2 flex-row self-start rounded-full bg-muted p-1 dark:bg-muted-dark">
             {(["late_night", "event_night", ...(withTonight ? (["tonight"] as const) : [])] as const).map((w) => (

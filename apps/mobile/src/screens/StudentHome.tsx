@@ -8,6 +8,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { ActivityMap } from "../components/ActivityMap";
 import { LayerSwitch } from "../components/LayerSwitch";
 import { BusyLegend } from "../components/BusyLayer";
+import { WeatherLegend } from "../components/WeatherLayer";
+import { warningLines } from "../mapLayers";
 import type { MapLayer } from "../mapLayers";
 import { AlertPopup, shownAlerts } from "../components/AlertPopup";
 import { popupFor } from "../popup";
@@ -57,6 +59,8 @@ import {
   type ParentRequest,
   type SegmentFeature,
   type BusyNow,
+  type OpenWarning,
+  campusTime,
   type Segments,
   type Sharing,
   type TimeWindow,
@@ -160,6 +164,11 @@ export function StudentHome({
   useEffect(() => {
     if (layer === "busy") api<BusyNow>("/api/busy", token).then(setBusy, () => {});
   }, [layer, token]);
+  // Weather: warnings in force with their areas, refreshed when an alert arrives.
+  const [warnings, setWarnings] = useState<OpenWarning[]>([]);
+  useEffect(() => {
+    if (layer === "weather") api<{ warnings: OpenWarning[] }>("/api/weather/open", token).then((r) => setWarnings(r.warnings), () => {});
+  }, [layer, token, alerts.length]);
   const [notesVersion, setNotesVersion] = useState<Record<string, number>>({});
   const [commentsVersion, setCommentsVersion] = useState<Record<string, number>>({});
   const [selected, setSelected] = useState<SegmentFeature | null>(null);
@@ -167,6 +176,7 @@ export function StudentHome({
   const [phase, setPhase] = useState<LoadPhase>("loading");
   const [attempt, setAttempt] = useState(0);
   const [now, setNow] = useState(() => Date.now());
+  const weather = warningLines(warnings, (iso) => campusTime(iso, campus.timezone), now);
   const here = useRef<LatLon | null>(null);
 
   // "Minutes ago" figures refresh every 30 s.
@@ -535,10 +545,11 @@ export function StudentHome({
           </View>
         ) : (
           <View className="mt-3 h-80 overflow-hidden rounded-card">
-            <ActivityMap segments={segments} window={window} dark={dark} onSelect={setSelected} points={points} layer={layer} busy={busy} />
+            <ActivityMap segments={segments} window={window} dark={dark} onSelect={setSelected} points={points} layer={layer} busy={busy} weather={weather} />
           </View>
         )}
         {layer === "busy" && mapView !== "loading" && mapView !== "error" && <BusyLegend busy={busy} dark={dark} />}
+        {layer === "weather" && mapView !== "loading" && mapView !== "error" && <WeatherLegend lines={weather} dark={dark} />}
         {layer === "activity" && (
           <View className="mt-2 flex-row self-start rounded-full bg-muted p-1 dark:bg-muted-dark">
             <Chip label="Late nights" active={window === "late_night"} onPress={() => setChosen("late_night")} />
