@@ -42,7 +42,42 @@ export interface Alert {
   event?: string | null; // weather warnings: "Tornado Warning"
   sender_name?: string | null; // weather warnings: "NWS Indianapolis IN"
   expires_at?: string | null; // weather warnings: the card closes "Expired" after this
+  polygons?: number[][][]; // weather warnings: area rings of [lat, lon] for the map (else [])
 }
+
+// Busy now (v25): places where 5 or more students who chose to share are, as a word, never a
+// number or who. Blocks are map segments; areas are the campus's public places and venues.
+export type BusyLevel = "busy" | "very_busy";
+export interface BusyBlock {
+  id: string;
+  name: string;
+  level: BusyLevel;
+}
+export interface BusyArea {
+  id: string;
+  name: string;
+  level: BusyLevel;
+  polygon?: number[][]; // [lat, lon] points
+  circle?: { lat: number; lon: number; radius_m: number };
+}
+export interface BusyNow {
+  blocks: BusyBlock[];
+  areas: BusyArea[];
+  updated: string;
+}
+
+// A weather warning still in force, for the map's Weather layer (GET /api/weather/open).
+export interface OpenWarning {
+  thread_id: string;
+  event: string;
+  sender_name: string | null;
+  expires_at: string;
+  polygons: number[][][];
+  test: boolean;
+}
+
+export const BUSY_WORDS: Record<BusyLevel, string> = { busy: "Busy", very_busy: "Very busy" };
+export const BUSY_RULE = "Shows only where 5 or more students are, never who.";
 
 // A student's private check-in during a live alert: linked family only, never stored.
 export interface CheckIn {
@@ -221,6 +256,7 @@ export type ServerMessage =
   | { type: "comments_closed"; thread_id: string; open: boolean }
   | { type: "signing"; key_id: string; secret: string; label: string }
   | { type: "consent_needed"; kind: string }
+  | ({ type: "busy" } & BusyNow)
   | {
       type: "band_result";
       request_id: string;
@@ -232,6 +268,7 @@ export type ServerMessage =
 
 export type ClientMessage =
   | { type: "location"; lat: number; lon: number }
+  | { type: "presence"; lat: number; lon: number } // Busy now: placed, then dropped
   | { type: "sharing"; state: Sharing }
   | { type: "ack"; alert_id: string; client: "web" | "ios" }
   | { type: "heads_up"; segment_id: string }
