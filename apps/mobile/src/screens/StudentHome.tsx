@@ -14,8 +14,8 @@ import { WhatToDoButton, WhatToDoSheet } from "../components/WhatToDo";
 import { AlertBanner, CheckInControls, ThreadCard } from "../components/AlertCard";
 import { CheckingInBadge } from "../components/CheckingInBadge";
 import { AreaCheck } from "../components/AreaCheck";
-import { CommunityNotes } from "../components/CommunityNotes";
-import { LiveComments } from "../components/LiveComments";
+import { toneColors } from "../alertTone";
+import { LiveFeed } from "../components/LiveFeed";
 import { Survey } from "../components/Survey";
 import { Inbox, type MailboxMessage } from "../components/Inbox";
 import { Scoreboard } from "../components/Scoreboard";
@@ -409,22 +409,15 @@ export function StudentHome({
         }}
         notes={
           popupThread && showNotes && (
-            <>
-              <CommunityNotes
-                token={token}
-                threadId={popupThread.id}
-                version={(notesVersion[popupThread.id] ?? 0) + (notesVersion["*"] ?? 0)}
-                muted={muted}
-                student={{ live: popupThread.live, closed: popupThread.closed }}
-              />
-              <LiveComments
-                token={token}
-                threadId={popupThread.id}
-                version={commentsVersion[popupThread.id] ?? 0}
-                muted={muted}
-                live={popupThread.live}
-              />
-            </>
+            <LiveFeed
+              token={token}
+              threadId={popupThread.id}
+              notesVersion={(notesVersion[popupThread.id] ?? 0) + (notesVersion["*"] ?? 0)}
+              commentsVersion={commentsVersion[popupThread.id] ?? 0}
+              muted={muted}
+              accent={toneColors(tokens.alert[popupThread.tone], dark).accent}
+              student={{ live: popupThread.live, closed: popupThread.closed }}
+            />
           )
         }
       >
@@ -451,22 +444,15 @@ export function StudentHome({
                       onSend={(state, place) => send({ type: "check_in", thread_id: thread.id, state, place })}
                     />
                   )}
-                  <>
-                    <CommunityNotes
-                      token={token}
-                      threadId={thread.id}
-                      version={(notesVersion[thread.id] ?? 0) + (notesVersion["*"] ?? 0)}
-                      muted={dark ? "#c9bba9" : "#5c4f4a"}
-                      student={{ live: thread.live, closed: thread.closed }}
-                    />
-                    <LiveComments
-                      token={token}
-                      threadId={thread.id}
-                      version={commentsVersion[thread.id] ?? 0}
-                      muted={dark ? "#c9bba9" : "#5c4f4a"}
-                      live={thread.live}
-                    />
-                  </>
+                  <LiveFeed
+                    token={token}
+                    threadId={thread.id}
+                    notesVersion={(notesVersion[thread.id] ?? 0) + (notesVersion["*"] ?? 0)}
+                    commentsVersion={commentsVersion[thread.id] ?? 0}
+                    muted={dark ? "#c9bba9" : "#5c4f4a"}
+                    accent={toneColors(tokens.alert[thread.tone], dark).accent}
+                    student={{ live: thread.live, closed: thread.closed }}
+                  />
                 </ThreadCard>
             ))}
           </>
@@ -600,22 +586,15 @@ export function StudentHome({
                   onSend={(state, place) => send({ type: "check_in", thread_id: thread.id, state, place })}
                 />
               )}
-              <>
-                <CommunityNotes
-                  token={token}
-                  threadId={thread.id}
-                  version={(notesVersion[thread.id] ?? 0) + (notesVersion["*"] ?? 0)}
-                  muted={dark ? "#c9bba9" : "#5c4f4a"}
-                  student={{ live: thread.live, closed: thread.closed }}
-                />
-                <LiveComments
-                  token={token}
-                  threadId={thread.id}
-                  version={commentsVersion[thread.id] ?? 0}
-                  muted={dark ? "#c9bba9" : "#5c4f4a"}
-                  live={thread.live}
-                />
-              </>
+              <LiveFeed
+                token={token}
+                threadId={thread.id}
+                notesVersion={(notesVersion[thread.id] ?? 0) + (notesVersion["*"] ?? 0)}
+                commentsVersion={commentsVersion[thread.id] ?? 0}
+                muted={dark ? "#c9bba9" : "#5c4f4a"}
+                accent={toneColors(tokens.alert[thread.tone], dark).accent}
+                student={{ live: thread.live, closed: thread.closed }}
+              />
             </ThreadCard>
           ))
         )}

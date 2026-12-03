@@ -32,7 +32,7 @@ export function AlertPopup({
   dark: boolean;
   features?: SegmentFeature[];
   onClose: () => void;
-  notes?: ReactNode; // CommunityNotes for this thread, with the usual guardrails
+  notes?: ReactNode; // LiveFeed for this thread: notes and comments, with the usual guardrails
   children?: ReactNode; // inside the card: the student's check-in buttons
 }) {
   const [guide, setGuide] = useState(false);
@@ -58,14 +58,22 @@ export function AlertPopup({
       <SafeAreaProvider>
         <SafeAreaView className="flex-1 bg-background dark:bg-background-dark" edges={["top", "bottom"]}>
           <View className="flex-row items-center px-4 pb-2 pt-1">
-            <Text ref={heading} accessibilityRole="header" className={`flex-1 ${ui.title}`}>
-              {thread ? (weatherWords(thread, campus.timezone)?.title ?? tokens.alert[thread.tone].label) : ""}
-            </Text>
+            <View className="flex-1">
+              <Text ref={heading} accessibilityRole="header" className={ui.title}>
+                {thread ? (weatherWords(thread, campus.timezone)?.title ?? tokens.alert[thread.tone].label) : ""}
+              </Text>
+              {thread && (
+                <Text className="mt-0.5 text-sm text-muted-foreground dark:text-muted-foreground-dark">
+                  {thread.closed ? "This one is over." : thread.live ? "Happening now. Read the official words first." : "No update for a while."}
+                </Text>
+              )}
+            </View>
             <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} hitSlop={8} className="min-h-11 min-w-11 items-center justify-center">
               <X size={22} color={muted} />
             </Pressable>
           </View>
-          <ScrollView contentContainerClassName="px-4 pb-10">
+          {/* The page lifts above the keyboard, so a student always sees what they type. */}
+          <ScrollView contentContainerClassName="px-4 pb-10" automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled">
             {guide ? (
               <WhatToDo dark={dark} onBack={() => setGuide(false)} />
             ) : (
@@ -76,11 +84,15 @@ export function AlertPopup({
                   </ThreadCard>
                   {notes && (
                     <>
-                      <Text accessibilityRole="header" className={ui.section}>
-                        Notes from students nearby
-                      </Text>
-                      {/* pt-1: the notes block brings its own 12 pt top margin */}
-                      <View className="rounded-card bg-card px-4 pb-4 pt-1 dark:bg-card-dark">{notes}</View>
+                      <View className="mb-2 mt-6 flex-row items-center gap-2">
+                        <Text accessibilityRole="header" className="text-section text-foreground dark:text-foreground-dark">
+                          Live from students nearby
+                        </Text>
+                        <View className="rounded-full border border-border px-2 py-0.5 dark:border-border-dark">
+                          <Text className="text-xs text-muted-foreground dark:text-muted-foreground-dark">Unverified</Text>
+                        </View>
+                      </View>
+                      <View className="rounded-card bg-card px-4 dark:bg-card-dark">{notes}</View>
                     </>
                   )}
                   <Text accessibilityRole="header" className={ui.section}>

@@ -14,8 +14,8 @@ import { viewState, type LoadPhase } from "../viewState";
 import { WhatToDoButton, WhatToDoSheet } from "../components/WhatToDo";
 import { AlertBanner, ThreadCard } from "../components/AlertCard";
 import { AreaCheck } from "../components/AreaCheck";
-import { CommunityNotes } from "../components/CommunityNotes";
-import { LiveComments } from "../components/LiveComments";
+import { toneColors } from "../alertTone";
+import { LiveFeed } from "../components/LiveFeed";
 import { Survey } from "../components/Survey";
 import { CheckInCard, type Reassure } from "../components/CheckInCard";
 import { Inbox, type MailboxMessage } from "../components/Inbox";
@@ -235,21 +235,14 @@ export function ParentHome({
         }}
         notes={
           popupThread && showNotes && (
-            <>
-              <CommunityNotes
-                token={token}
-                threadId={popupThread.id}
-                version={(notesVersion[popupThread.id] ?? 0) + (notesVersion["*"] ?? 0)}
-                muted={muted}
-              />
-              <LiveComments
-                token={token}
-                threadId={popupThread.id}
-                version={commentsVersion[popupThread.id] ?? 0}
-                muted={muted}
-                live={popupThread.live}
-              />
-            </>
+            <LiveFeed
+              token={token}
+              threadId={popupThread.id}
+              notesVersion={(notesVersion[popupThread.id] ?? 0) + (notesVersion["*"] ?? 0)}
+              commentsVersion={commentsVersion[popupThread.id] ?? 0}
+              muted={muted}
+              accent={toneColors(tokens.alert[popupThread.tone], dark).accent}
+            />
           )
         }
       />
@@ -273,21 +266,14 @@ export function ParentHome({
                       {c.student_name}: {checkInText(c)}
                     </Text>
                   ))}
-                <>
-                  <CommunityNotes
-                    token={token}
-                    threadId={thread.id}
-                    version={(notesVersion[thread.id] ?? 0) + (notesVersion["*"] ?? 0)}
-                    muted={dark ? "#c9bba9" : "#5c4f4a"}
-                  />
-                  <LiveComments
-                    token={token}
-                    threadId={thread.id}
-                    version={commentsVersion[thread.id] ?? 0}
-                    muted={dark ? "#c9bba9" : "#5c4f4a"}
-                    live={thread.live}
-                  />
-                </>
+                <LiveFeed
+                  token={token}
+                  threadId={thread.id}
+                  notesVersion={(notesVersion[thread.id] ?? 0) + (notesVersion["*"] ?? 0)}
+                  commentsVersion={commentsVersion[thread.id] ?? 0}
+                  muted={dark ? "#c9bba9" : "#5c4f4a"}
+                  accent={toneColors(tokens.alert[thread.tone], dark).accent}
+                />
               </ThreadCard>
               ))}
           </>
@@ -382,21 +368,14 @@ export function ParentHome({
                     {c.student_name}: {checkInText(c)}
                   </Text>
                 ))}
-              <>
-                <CommunityNotes
-                  token={token}
-                  threadId={thread.id}
-                  version={(notesVersion[thread.id] ?? 0) + (notesVersion["*"] ?? 0)}
-                  muted={dark ? "#c9bba9" : "#5c4f4a"}
-                />
-                <LiveComments
-                  token={token}
-                  threadId={thread.id}
-                  version={commentsVersion[thread.id] ?? 0}
-                  muted={dark ? "#c9bba9" : "#5c4f4a"}
-                  live={thread.live}
-                />
-              </>
+              <LiveFeed
+                token={token}
+                threadId={thread.id}
+                notesVersion={(notesVersion[thread.id] ?? 0) + (notesVersion["*"] ?? 0)}
+                commentsVersion={commentsVersion[thread.id] ?? 0}
+                muted={dark ? "#c9bba9" : "#5c4f4a"}
+                accent={toneColors(tokens.alert[thread.tone], dark).accent}
+              />
             </ThreadCard>
           ))
         )}
