@@ -4,6 +4,7 @@ import { Pressable, ScrollView, Text, View, useColorScheme } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ActivityMap } from "../components/ActivityMap";
 import { LayerSwitch } from "../components/LayerSwitch";
+import { BusyLegend } from "../components/BusyLayer";
 import type { MapLayer } from "../mapLayers";
 import { AlertPopup, shownAlerts } from "../components/AlertPopup";
 import { popupFor } from "../popup";
@@ -32,6 +33,7 @@ import {
   type CheckIn,
   type Clock,
   type IncidentPoints,
+  type BusyNow,
   type Segments,
   type Student,
   type TimeWindow,
@@ -84,6 +86,10 @@ export function ParentHome({
   const [clock, setClock] = useState<Clock | null>(null);
   const [chosen, setChosen] = useState<TimeWindow | null>(null);
   const [layer, setLayer] = useState<MapLayer>("activity");
+  const [busy, setBusy] = useState<BusyNow | null>(null);
+  useEffect(() => {
+    if (layer === "busy") api<BusyNow>("/api/busy", token).then(setBusy, () => {});
+  }, [layer, token]);
   // The live alert pop-up: on a new live alert, and on opening the app during one (once per message).
   const [popupId, setPopupId] = useState<string | null>(null);
   const [showNotes, setShowNotes] = useState(true); // Settings → Notifications → notes
@@ -134,6 +140,9 @@ export function ParentHome({
   const nameOf = (id: string) => students.find((s) => s.id === id)?.name ?? "Your student";
   const { send, connected, status } = useSocket(token, (message) => {
     switch (message.type) {
+      case "busy":
+        setBusy({ blocks: message.blocks, areas: message.areas, updated: message.updated });
+        break;
       case "hello":
         setStudents(message.students ?? []);
         setCheckIns(message.check_ins ?? []);
@@ -327,9 +336,10 @@ export function ParentHome({
           </View>
         ) : (
           <View className="mt-3 h-80 overflow-hidden rounded-card">
-            <ActivityMap segments={segments} window={window} dark={dark} onSelect={() => {}} points={points} students={students} layer={layer} />
+            <ActivityMap segments={segments} window={window} dark={dark} onSelect={() => {}} points={points} students={students} layer={layer} busy={busy} />
           </View>
         )}
+        {layer === "busy" && mapView !== "loading" && mapView !== "error" && <BusyLegend busy={busy} dark={dark} />}
         {layer === "activity" && (
           <View className="mt-2 flex-row self-start rounded-full bg-muted p-1 dark:bg-muted-dark">
             {(["late_night", "event_night", ...(withTonight ? (["tonight"] as const) : [])] as const).map((w) => (

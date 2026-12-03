@@ -7,6 +7,7 @@ import { AppState, Pressable, ScrollView, Text, View, useColorScheme } from "rea
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ActivityMap } from "../components/ActivityMap";
 import { LayerSwitch } from "../components/LayerSwitch";
+import { BusyLegend } from "../components/BusyLayer";
 import type { MapLayer } from "../mapLayers";
 import { AlertPopup, shownAlerts } from "../components/AlertPopup";
 import { popupFor } from "../popup";
@@ -55,6 +56,7 @@ import {
   type IncidentPoints,
   type ParentRequest,
   type SegmentFeature,
+  type BusyNow,
   type Segments,
   type Sharing,
   type TimeWindow,
@@ -154,6 +156,10 @@ export function StudentHome({
   const [mail, setMail] = useState<MailboxMessage[]>([]);
   const [chosen, setChosen] = useState<TimeWindow | null>(null);
   const [layer, setLayer] = useState<MapLayer>("activity");
+  const [busy, setBusy] = useState<BusyNow | null>(null);
+  useEffect(() => {
+    if (layer === "busy") api<BusyNow>("/api/busy", token).then(setBusy, () => {});
+  }, [layer, token]);
   const [notesVersion, setNotesVersion] = useState<Record<string, number>>({});
   const [commentsVersion, setCommentsVersion] = useState<Record<string, number>>({});
   const [selected, setSelected] = useState<SegmentFeature | null>(null);
@@ -213,6 +219,9 @@ export function StudentHome({
 
   const { send, connected, status } = useSocket(token, (message, reply) => {
     switch (message.type) {
+      case "busy":
+        setBusy({ blocks: message.blocks, areas: message.areas, updated: message.updated });
+        break;
       case "hello": {
         setViewers(message.viewers ?? []);
         setSharing(message.sharing ?? "off");
@@ -526,9 +535,10 @@ export function StudentHome({
           </View>
         ) : (
           <View className="mt-3 h-80 overflow-hidden rounded-card">
-            <ActivityMap segments={segments} window={window} dark={dark} onSelect={setSelected} points={points} layer={layer} />
+            <ActivityMap segments={segments} window={window} dark={dark} onSelect={setSelected} points={points} layer={layer} busy={busy} />
           </View>
         )}
+        {layer === "busy" && mapView !== "loading" && mapView !== "error" && <BusyLegend busy={busy} dark={dark} />}
         {layer === "activity" && (
           <View className="mt-2 flex-row self-start rounded-full bg-muted p-1 dark:bg-muted-dark">
             <Chip label="Late nights" active={window === "late_night"} onPress={() => setChosen("late_night")} />
