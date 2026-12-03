@@ -1,7 +1,7 @@
 // Console page helpers (web only). Node runs the TypeScript file directly. Made-up numbers.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { alertName, downSources, stateWords, cadenceWords, errorWords, listState, mapNight, monthlyTotals, outcomeWords, trendZones, zoneLevels } from "./console.ts";
+import { alertName, commentQueueWords, downSources, stateWords, cadenceWords, errorWords, listState, mapNight, monthlyTotals, outcomeWords, trendZones, zoneLevels } from "./console.ts";
 
 const forecast = (tonight) => ({
   tonight: { night: tonight, zones: [] },
@@ -132,4 +132,15 @@ test("state words say since when for Late, Down and Error; Fresh and Off stand a
   assert.equal(stateWords({ status: "Fresh", since: "2026-12-01T02:50:00Z" }), "Fresh");
   assert.equal(stateWords({ status: "Off", since: null }), "Off");
   assert.equal(stateWords({ status: "Error", since: null }), "Error");
+});
+
+test("the comment queue says why, when and the role only", () => {
+  assert.equal(
+    commentQueueWords({ state: "held", minutes_ago: 3, role: "student", open: true }),
+    "Held: alarming words. Posted 3 min ago by a student nearby (not shown).",
+  );
+  assert.equal(
+    commentQueueWords({ state: "hidden", minutes_ago: 0, role: "student", open: false }),
+    "Hidden: reports or a moderator. Posted just now by a student nearby (not shown). Comments are closed on this alert.",
+  );
 });

@@ -13,6 +13,7 @@ import { ConsoleForecastMap } from "@/components/console-forecast-map";
 import { ConsoleAlertSources, SourcesDownBanner } from "@/components/console-alert-sources";
 import { ConsoleHealth } from "@/components/console-health";
 import { ConsoleModels } from "@/components/console-models";
+import { ConsoleComments } from "@/components/console-comments";
 import { ConsoleNotes } from "@/components/console-notes";
 import { ConsoleOutlook } from "@/components/console-outlook";
 import { ConsolePilot } from "@/components/console-pilot";
@@ -520,6 +521,14 @@ export function ConsoleTabs({
               description="Review held and hidden notes, and IU's switch for all notes. Writers are never shown."
             >
               <ConsoleNotes token={token} />
+            </Panel>
+          )}
+          {tab === name && name === "Notes" && (
+            <Panel
+              title="Live comments"
+              description="Review held and hidden comments under alerts, close comments on one alert, or turn them off everywhere. Writers are never shown."
+            >
+              <ConsoleComments token={token} />
             </Panel>
           )}
           {tab === name && name === "Models" && (
