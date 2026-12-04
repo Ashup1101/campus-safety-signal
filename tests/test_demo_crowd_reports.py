@@ -214,3 +214,34 @@ def test_the_console_list_carries_reported_places_and_the_switch(
     client.post("/api/console/crowd-switch/off", headers=console)
     off = client.get("/api/console/busy", headers=console).json()
     assert off["reported"] == [] and off["reports_enabled"] is False
+
+
+# Task 11: the demo helper (local demo only) makes labelled test students report at an area.
+
+
+def test_the_demo_crowd_helper_fills_and_clears_an_area(api: tuple[Any, TestClient]) -> None:
+    app, client = api
+    console = bearer(client, "console")
+    refused = client.post(
+        "/api/console/demo-crowd", headers=bearer(client, "student_sam"), json={"area": "imu"}
+    )
+    assert refused.status_code == 403
+    missing = client.post("/api/console/demo-crowd", headers=console, json={"area": "nowhere"})
+    assert missing.status_code == 404
+    made = client.post(
+        "/api/console/demo-crowd", headers=console, json={"area": "kirkwood", "people": 5}
+    )
+    assert made.json() == {"place": "Kirkwood Avenue", "people": 5}
+    again = client.post("/api/console/demo-crowd", headers=console, json={"area": "imu"})
+    assert again.json() == {"place": "Indiana Memorial Union", "people": 5}  # re-runs work
+    listed = client.get("/api/console/busy", headers=console).json()
+    assert {p["id"] for p in listed["reported"] if p["kind"] == "area"} == {"imu"}
+    cleared = client.request("DELETE", "/api/console/demo-crowd", headers=console)
+    assert cleared.json() == {"removed": 5}
+    assert len(app.state.hub.busy.reports) == 0
+
+
+def test_the_demo_crowd_command_checks_the_number_of_people() -> None:
+    from demo_server.cli import main
+
+    assert main(["crowd", "--area", "imu", "--people", "0"]) == 2  # 1 to 20 only, before any call
