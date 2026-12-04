@@ -96,3 +96,34 @@ def test_too_many_this_hour_says_how_long_to_wait() -> None:
     words = refusal_words(Refusal("too_many", timedelta(minutes=41, seconds=10)))
     assert words == "You've reported 6 times this hour. You can report again in 42 minutes."
     assert refusal_words(Refusal("too_soon", timedelta(seconds=20))).endswith("in 1 minute.")
+
+
+# Task 4: reported places reach open screens at once, only when the list changed.
+
+
+def until(socket: Any, kind: str, limit: int = 40) -> dict[str, Any]:
+    for _ in range(limit):
+        message: dict[str, Any] = socket.receive_json()
+        if message.get("type") == kind:
+            return message
+    raise AssertionError(f"no {kind}")
+
+
+def test_the_fifth_report_and_an_undo_go_out_at_once(api: tuple[Any, TestClient]) -> None:
+    app, client = api
+    places = app.state.hub.busy
+    for i in range(4):
+        assert places.report(f"made-up-{i}", 39.16655, -86.5290) == "Kirkwood Avenue"
+    mom = bearer(client, "parent_mom")["Authorization"].split()[1]
+    with client, client.websocket_connect(f"/ws?token={mom}") as socket:
+        until(socket, "hello")
+        sam = bearer(client, "student_sam")
+        assert client.post("/api/crowd-reports", headers=sam, json=KIRKWOOD_400).status_code == 200
+        message = until(socket, "busy")
+        assert [p["id"] for p in message["reported"]] == ["kirkwood", "kirkwood_400"]
+        assert message["reports_enabled"] is True and "made-up" not in str(message)
+        assert client.delete("/api/crowd-reports", headers=sam).json() == {"removed": True}
+        assert until(socket, "busy")["reported"] == []
+        portal = client.portal
+        assert portal is not None
+        assert not portal.call(app.state.hub.broadcast_busy)  # unchanged: nothing sent

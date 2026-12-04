@@ -127,7 +127,7 @@ class Hub:
         self._ok_outcomes: Counter[str] = Counter()
         # Busy now (v25): consenting students' last block/area, memory only (busy.BusyPlaces).
         self.busy: BusyPlaces | None = None
-        self._busy_sent: tuple[Any, Any] | None = None
+        self._busy_sent: tuple[Any, ...] | None = None
 
     def online(self, account_id: str) -> bool:
         return bool(self._peers.get(account_id))
@@ -565,7 +565,12 @@ class Hub:
         if self.busy is None:
             return False
         snapshot = self.busy.snapshot()
-        places = (snapshot["blocks"], snapshot["areas"])
+        places = (
+            snapshot["blocks"],
+            snapshot["areas"],
+            snapshot["reported"],
+            snapshot["reports_enabled"],
+        )
         if places == self._busy_sent:
             return False
         self._busy_sent = places
