@@ -29,6 +29,7 @@ import { Scoreboard } from "../components/Scoreboard";
 import { ErrorState } from "../components/states/ErrorState";
 import { EmptyState } from "../components/states/EmptyState";
 import { SkeletonMap, SkeletonRows } from "../components/states/Skeleton";
+import { loadOf } from "../scoreboard";
 import { viewState, type LoadPhase } from "../viewState";
 import { brandColor } from "../campus";
 import { api, useCampus, useSocket, type Session } from "../client";
@@ -549,7 +550,7 @@ export function StudentHome({
         <Text accessibilityRole="header" className={ui.section}>
           Around campus
         </Text>
-        <Scoreboard tonight={tonight} windowLabel={windowLabel} dark={dark} />
+        <Scoreboard tonight={tonight} windowLabel={windowLabel} load={loadOf(phase)} dark={dark} />
         <LayerSwitch layer={layer} onChange={pickLayer} />
         {mapView === "loading" ? (
           <SkeletonMap />
