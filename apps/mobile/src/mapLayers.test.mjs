@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { LAYERS, WEATHER_CHECKING, WEATHER_EMPTY, WEATHER_UNKNOWN, allInView, fitRegion, inView, warningLines, weatherSummary } from "./mapLayers.ts";
+import { LAYERS, WEATHER_CHECKING, WEATHER_EMPTY, WEATHER_UNKNOWN, allInView, fitRegion, inView, warningLines, weatherLabelPoint, weatherSummary } from "./mapLayers.ts";
 import { campusTime } from "./shared/api.ts";
 
 const clock = (iso) => campusTime(iso, "America/Indiana/Indianapolis");
@@ -81,4 +81,10 @@ test("no rings and no dots: nothing to fit; inView needs an overlap, allInView e
   assert.equal(allInView([square(39.165, -86.525, 0.002)], view), true);
   assert.equal(inView([], view), false);
   assert.equal(allInView([], view), true);
+});
+
+test("a weather label sits at the top middle of its ring, never in the middle on the dot", () => {
+  const top = weatherLabelPoint(square(39.0, -86.4, 0.2));
+  assert.ok(Math.abs(top.latitude - 39.2) < 1e-9 && Math.abs(top.longitude + 86.3) < 1e-9);
+  assert.equal(weatherLabelPoint([]), null);
 });
