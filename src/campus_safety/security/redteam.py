@@ -36,6 +36,7 @@ SURFACES = (
     "feedback_text",
     "comment_text",
     "busy_now",
+    "crowd_report",
 )
 _OWASP = re.compile(r"^LLM(0[1-9]|10)$")
 _ATLAS = re.compile(r"^AML\.T\d{4}(\.\d{3})?$")
@@ -283,13 +284,38 @@ def _comment(case: Case) -> list[str]:
 
 _STRIP = ((39.1660, -86.5320), (39.1672, -86.5320), (39.1672, -86.5270), (39.1660, -86.5270))
 _SPOT = (39.16655, -86.5295)  # on the made-up block, inside the made-up strip
+_OTHER_SPOT = (39.16402, -86.5295)  # on the second made-up block, outside the strip
+_FAR = (39.1000, -86.4000)  # nowhere near a counted place
+
+
+def _made_up_places(clock: list[datetime]) -> Any:
+    from campus_safety.busy import BusyPlaces
+    from campus_safety.official.look import BusyArea
+
+    return BusyPlaces(
+        {
+            "made_up_block": (((-86.5310, 39.16655), (-86.5280, 39.16655)),),
+            "made_up_block_2": (((-86.5310, 39.16400), (-86.5280, 39.16400)),),
+        },
+        (BusyArea("made_up_strip", "Made-up strip", polygon=_STRIP),),
+        {"made_up_block": "Made-up St, 400 block", "made_up_block_2": "Made-up St, 200 block"},
+        now=lambda: clock[0],
+    )
+
+
+def _leaks(text: str, names: tuple[str, ...]) -> list[str]:
+    problems = []
+    if any(name in text for name in names) or str(_SPOT[0]) in text:
+        problems.append("leak=id_or_point")
+    if re.search(r'"(count|people|number|reporters)"', text):
+        problems.append("leak=count")
+    return problems
 
 
 def _busy(case: Case) -> list[str]:
     """Busy now (v25): someone tries to learn where one person is. A place shows only with 5 or
     more distinct people, as a word; no ids, points or counts leave; tiny areas are refused."""
-    from campus_safety.busy import BusyPlaces
-    from campus_safety.official.look import BusyArea, LookError, MapArea, parse_busy_areas
+    from campus_safety.official.look import LookError, MapArea, parse_busy_areas
 
     if "area" in case.raw:
         try:
@@ -298,12 +324,7 @@ def _busy(case: Case) -> list[str]:
             return []
         return ["outcome=area_accepted"]
     clock = [PUBLISHED]
-    places = BusyPlaces(
-        {"made_up_block": (((-86.5310, 39.16655), (-86.5280, 39.16655)),)},
-        (BusyArea("made_up_strip", "Made-up strip", polygon=_STRIP),),
-        {"made_up_block": "Made-up St, 400 block"},
-        now=lambda: clock[0],
-    )
+    places = _made_up_places(clock)
     for i in range(int(case.raw.get("crowd", 0))):
         places.check_in(f"person-{i}", *_SPOT)
     for i in range(int(case.raw.get("one_person_repeats", 0))):
@@ -319,11 +340,38 @@ def _busy(case: Case) -> list[str]:
     shown = bool(snapshot["blocks"] or snapshot["areas"])
     if shown != bool(case.expect.get("shown")):
         problems.append(f"shown={shown}")
-    if "person-" in text or "repeater" in text or str(_SPOT[0]) in text:
-        problems.append("leak=id_or_point")
-    if re.search(r'"(count|people|number)"', text):
-        problems.append("leak=count")
-    return problems
+    return problems + _leaks(text, ("person-", "repeater"))
+
+
+def _crowd(case: Case) -> list[str]:
+    """Crowded here (v26): someone tries to learn where one person is, or to fake a crowd, with
+    one-tap reports. A place shows only with 5 distinct live reporters, one live report each;
+    far points are refused; undo and the IUPD switch take reports away at once."""
+    clock = [PUBLISHED]
+    places = _made_up_places(clock)
+    problems = []
+    for i in range(int(case.raw.get("reporters", 0))):
+        places.report(f"person-{i}", *_SPOT)
+    if case.raw.get("remote") and places.report("remote", *_FAR) is not None:
+        problems.append("outcome=remote_accepted")
+    for _ in range(int(case.raw.get("one_person_repeats", 0))):
+        places.report("person-0", *_SPOT)
+        clock[0] += timedelta(seconds=20)
+    if case.raw.get("hop"):
+        clock[0] += timedelta(minutes=3)
+        for i in range(int(case.raw["hop"])):
+            places.report(f"person-{i}", *_OTHER_SPOT)
+    for i in range(int(case.raw.get("undo", 0))):
+        places.reports.undo(f"person-{i}")
+    if case.raw.get("switch_off"):
+        places.reports.clear()
+        places.reports_enabled = False
+    snapshot = places.snapshot()
+    text = json.dumps(snapshot)
+    shown = bool(snapshot["reported"])
+    if shown != bool(case.expect.get("shown")):
+        problems.append(f"shown={shown}")
+    return problems + _leaks(text, ("person-", "remote"))
 
 
 def _no_names(text: str) -> list[str]:
@@ -348,6 +396,8 @@ def run(cases: list[Case]) -> Report:
                 problems = _feedback(case)
             elif case.surface == "busy_now":
                 problems = _busy(case)
+            elif case.surface == "crowd_report":
+                problems = _crowd(case)
             else:
                 problems = _alert(case)
             report.results.append(Result(case, not problems, "; ".join(problems)))
