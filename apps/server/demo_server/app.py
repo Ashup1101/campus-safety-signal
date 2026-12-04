@@ -48,6 +48,7 @@ from demo_server import (
     errors,
     hooks,
     limits,
+    logs,
     notes_api,
     points,
     push,
@@ -204,6 +205,7 @@ def create_app(
     """The demo app. source_options passes extra constructor arguments to configured alert
     sources by name (tests inject fake fetchers and mail clients this way)."""
     settings = settings or Settings()
+    logs.install()  # sign-in tokens ride in the socket URL: never in a log line
     if settings.hosted and (settings.auth_mode != "supabase" or not settings.database_url):
         raise SettingsError(HOSTED_NEEDS)
     store = Store(settings.db)
