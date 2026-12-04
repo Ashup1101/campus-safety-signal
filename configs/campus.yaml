@@ -41,6 +41,10 @@ contacts:
   - label: Crisis and Suicide Hotline
     tel: 812-855-5711
     source: https://protect.iu.edu/emergency-continuity/emergency-contacts/iub.html
+# Crowded here (v26): students' one-tap reports on the Busy now map. false keeps them off for
+# this campus whatever the IUPD switch says.
+crowd_reports: true
+
 # Busy now (v25): public places where the app shows how busy it is right now, from students who
 # chose to share. Areas and venues only, never a business. A place shows only with 5+ people.
 # Points are [latitude, longitude]; a circle is center + radius_m (50 to 800 m). Positions are

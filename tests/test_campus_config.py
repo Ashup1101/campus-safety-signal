@@ -331,3 +331,11 @@ def test_iu_contacts_come_from_ius_public_page() -> None:
     contacts = campus.load().contacts
     assert ("IUPD", "812-855-4111") in [(label, tel) for label, tel, _ in contacts]
     assert all(source.startswith("https://protect.iu.edu/") for _, _, source in contacts)
+
+
+def test_crowd_reports_default_on_and_must_be_true_or_false(tmp_path: Path) -> None:
+    """v26: the owner can keep Crowded here reports off for a campus."""
+    assert campus.parse(VALID).crowd_reports is True
+    assert campus.parse({**VALID, "crowd_reports": False}).crowd_reports is False
+    with pytest.raises(campus.CampusConfigError, match="crowd_reports: must be true or false"):
+        campus.parse({**VALID, "crowd_reports": "no"})
