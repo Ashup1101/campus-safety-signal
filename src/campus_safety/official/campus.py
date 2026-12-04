@@ -67,6 +67,7 @@ _TOP = {
     "contacts",
     "alert_sources",
     "busy_areas",
+    "crowd_reports",
 }
 _SOURCE = {"name", "kind", "enabled", "test_only", "all_clear_words", "category", "params"}
 CATEGORIES = ("emergency", "weather")
@@ -241,6 +242,7 @@ class CampusConfig:
         tuple[str, str, str], ...
     ] = ()  # (label, phone, public source URL); 911 is added by the apps
     busy_areas: tuple[BusyArea, ...] = ()  # Busy now places: areas and venues, never businesses
+    crowd_reports: bool = True  # "Crowded here" reports (v26); false keeps them off for good
 
     def public(self) -> dict[str, object]:
         """What the apps may show (public, before sign-in): names, look, map area and help links.
@@ -441,6 +443,7 @@ def parse(data: object, base: Path = ROOT) -> CampusConfig:
         resources=_resources(data.get("resources")),
         contacts=_contacts(data.get("contacts")),
         busy_areas=busy_areas,
+        crowd_reports=_flag("crowd_reports", data.get("crowd_reports"), True),
     )
 
 

@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import yaml
 from fastapi.testclient import TestClient
 from test_demo_links import signed_in
 
@@ -127,3 +128,70 @@ def test_the_fifth_report_and_an_undo_go_out_at_once(api: tuple[Any, TestClient]
         portal = client.portal
         assert portal is not None
         assert not portal.call(app.state.hub.broadcast_busy)  # unchanged: nothing sent
+
+
+# Task 5: the IUPD switch.
+
+
+def test_only_the_console_switches_reports(api: tuple[Any, TestClient]) -> None:
+    _, client = api
+    for who in ("student_sam", "parent_mom"):
+        refused = client.post("/api/console/crowd-switch/off", headers=bearer(client, who))
+        assert refused.status_code in (401, 403)
+    assert client.post("/api/console/crowd-switch/off").status_code == 401
+
+
+def test_switching_off_refuses_clears_and_tells_open_screens(api: tuple[Any, TestClient]) -> None:
+    app, client = api
+    for i in range(5):
+        app.state.hub.busy.report(f"made-up-{i}", 39.16655, -86.5290)
+    console = bearer(client, "console")
+    mom = bearer(client, "parent_mom")["Authorization"].split()[1]
+    with client, client.websocket_connect(f"/ws?token={mom}") as socket:
+        until(socket, "hello")
+        off = client.post("/api/console/crowd-switch/off", headers=console)
+        assert off.json() == {"enabled": False}
+        told = until(socket, "busy")
+        assert told["reported"] == [] and told["reports_enabled"] is False
+        assert len(app.state.hub.busy.reports) == 0
+        sam = bearer(client, "student_sam")
+        refused = client.post("/api/crowd-reports", headers=sam, json=KIRKWOOD_400)
+        assert refused.status_code == 403
+        assert refused.json()["detail"] == "Crowded reports are switched off."
+        listed = client.get("/api/busy", headers=sam).json()
+        assert listed["reports_enabled"] is False and listed["reported"] == []
+        on = client.post("/api/console/crowd-switch/on", headers=console)
+        assert on.json() == {"enabled": True}
+        sent = client.post("/api/crowd-reports", headers=sam, json=KIRKWOOD_400)
+        assert sent.status_code == 200
+        assert len(app.state.hub.busy.reports) == 1  # starts empty: only Sam's new report
+
+
+def test_the_switch_survives_a_restart_and_the_config_can_keep_reports_off(
+    tmp_path: Path,
+) -> None:
+    settings = Settings(
+        data_dir=tmp_path / "d",
+        warehouse=tmp_path / "n.duckdb",
+        tiles=tmp_path / "t",
+        manual=tmp_path / "none.yaml",
+    )
+    client = TestClient(create_app(settings))
+    client.post("/api/console/crowd-switch/off", headers=bearer(client, "console"))
+    again = create_app(settings)
+    assert again.state.hub.busy.reports_enabled is False
+    config = yaml.safe_load((Path("configs") / "campus.yaml").read_text())
+    off_file = tmp_path / "campus.yaml"
+    off_file.write_text(yaml.safe_dump({**config, "crowd_reports": False}))
+    kept_off = create_app(
+        Settings(
+            data_dir=tmp_path / "d2",
+            warehouse=tmp_path / "n.duckdb",
+            tiles=tmp_path / "t",
+            manual=tmp_path / "none.yaml",
+            campus_config=off_file,
+        )
+    )
+    other = TestClient(kept_off)
+    on = other.post("/api/console/crowd-switch/on", headers=bearer(other, "console"))
+    assert on.json() == {"enabled": False}

@@ -132,6 +132,7 @@ MAX_ZONES = 5
 AREA_M = 400.0
 
 
+REPORTS_OFF = "Crowded reports are switched off."
 NOT_NEAR_A_PLACE = "You're not at a place we count right now, so nothing was sent."
 
 
@@ -208,6 +209,12 @@ def create_app(
     hub.institution = campus_config.institution or campus_config.short_name
     busy_places = busy.BusyPlaces(busy.street_lines(geojson), campus_config.busy_areas, names)
     hub.busy = busy_places
+
+    def crowd_reports_on() -> bool:
+        """Crowded here reports: on unless the campus config or the IUPD switch turned them off."""
+        return campus_config.crowd_reports and store.setting("crowd_reports_enabled", "on") == "on"
+
+    busy_places.reports_enabled = crowd_reports_on()
     if settings.push_mode == "expo":  # closed apps hear alerts too; off by default
         sender = push.ExpoPushSender(os.environ.get("EXPO_ACCESS_TOKEN") or None)
         hub.push = push.PushChannel(store, sender, lambda: datetime.now(UTC))
@@ -456,6 +463,8 @@ def create_app(
         an area or block and dropped here; it is never stored, logged or sent back."""
         if me.role != "student":
             raise HTTPException(403, "students only")
+        if not busy_places.reports_enabled:
+            raise HTTPException(403, REPORTS_OFF)
         placed = busy_places.report(me.id, body.lat, body.lon)
         if placed is None:
             raise HTTPException(409, NOT_NEAR_A_PLACE)
@@ -471,6 +480,17 @@ def create_app(
         if removed:
             await hub.broadcast_busy()
         return {"removed": removed}
+
+    @app.post("/api/console/crowd-switch/{state}")
+    async def crowd_switch(state: Literal["on", "off"], _: Console) -> dict[str, bool]:
+        """Crowded here reports on or off everywhere (IUPD). Off forgets every live report and
+        tells open screens at once; the campus config can keep them off whatever this says."""
+        store.set_setting("crowd_reports_enabled", state)
+        busy_places.reports.clear()
+        busy_places.reports_enabled = crowd_reports_on()
+        log.info("crowd reports switched %s", state)
+        await hub.broadcast_busy()
+        return {"enabled": busy_places.reports_enabled}
 
     @app.get("/api/console/busy")
     def console_busy(_: Console) -> dict[str, Any]:
