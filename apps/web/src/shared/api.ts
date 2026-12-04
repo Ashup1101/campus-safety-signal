@@ -60,9 +60,19 @@ export interface BusyArea {
   polygon?: number[][]; // [lat, lon] points
   circle?: { lat: number; lon: number; radius_m: number };
 }
+// Crowded here (v26): places 5 or more students reported crowded in the last 20 minutes.
+export interface ReportedPlace {
+  id: string;
+  name: string;
+  kind: "block" | "area";
+  polygon?: number[][]; // [lat, lon] points (areas)
+  circle?: { lat: number; lon: number; radius_m: number };
+}
 export interface BusyNow {
   blocks: BusyBlock[];
   areas: BusyArea[];
+  reported?: ReportedPlace[]; // absent from servers before v26
+  reports_enabled?: boolean;
   updated: string;
 }
 
