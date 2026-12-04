@@ -359,6 +359,35 @@ export interface ConsoleBusy {
   areas: { id: string; name: string; level: BusyLevelWord }[];
   updated: string;
   places: { id: string; name: string; level: BusyLevelWord | null }[];
+  reported?: CrowdedPlace[]; // v26: places 5 or more students say are crowded
+  reports_enabled?: boolean;
+  reports_configured?: boolean; // false: the campus config keeps Crowded here off
+}
+
+// Crowded here (v26): place names only, never how many people reported.
+export interface CrowdedPlace {
+  id: string;
+  name: string;
+  kind: "area" | "block";
+}
+
+export function crowdedHeadline(reported: CrowdedPlace[]): string {
+  const n = reported.length;
+  if (n === 0) return "No place has 5 or more students saying it's crowded.";
+  return `Students say ${n} ${n === 1 ? "place is" : "places are"} crowded.`;
+}
+
+export function crowdedPlaceWords(place: CrowdedPlace): string {
+  return `${place.name || place.id} (${place.kind === "area" ? "area" : "street block"})`;
+}
+
+export function crowdSwitchWords(busy: Pick<ConsoleBusy, "reports_enabled" | "reports_configured">): string {
+  if (busy.reports_enabled === undefined) return "This server doesn't have Crowded here reports.";
+  if (busy.reports_enabled) return "Crowded here reports are on.";
+  if (busy.reports_configured === false) {
+    return "Crowded here reports are off in the campus config, so they can't be turned on here.";
+  }
+  return "Crowded here reports are off. Students can't report, and no place shows as crowded.";
 }
 
 const BUSY_LEVEL_WORDS: Record<BusyLevelWord, string> = { busy: "Busy", very_busy: "Very busy" };

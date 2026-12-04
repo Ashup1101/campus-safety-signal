@@ -195,3 +195,22 @@ def test_the_switch_survives_a_restart_and_the_config_can_keep_reports_off(
     other = TestClient(kept_off)
     on = other.post("/api/console/crowd-switch/on", headers=bearer(other, "console"))
     assert on.json() == {"enabled": False}
+
+
+# Task 10: the console's Busy now panel lists reported places and the switch state, no counts.
+
+
+def test_the_console_list_carries_reported_places_and_the_switch(
+    api: tuple[Any, TestClient],
+) -> None:
+    app, client = api
+    for i in range(5):
+        app.state.hub.busy.report(f"made-up-{i}", 39.16655, -86.5290)
+    console = bearer(client, "console")
+    listed = client.get("/api/console/busy", headers=console).json()
+    assert [p["id"] for p in listed["reported"]] == ["kirkwood", "kirkwood_400"]
+    assert listed["reports_enabled"] is True and listed["reports_configured"] is True
+    assert "made-up" not in str(listed) and "count" not in str(listed)
+    client.post("/api/console/crowd-switch/off", headers=console)
+    off = client.get("/api/console/busy", headers=console).json()
+    assert off["reported"] == [] and off["reports_enabled"] is False

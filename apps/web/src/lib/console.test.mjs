@@ -1,7 +1,7 @@
 // Console page helpers (web only). Node runs the TypeScript file directly. Made-up numbers.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { alertName, busyHeadline, busyLevelWords, commentQueueWords, downSources, stateWords, cadenceWords, errorWords, listState, mapNight, monthlyTotals, outcomeWords, trendZones, zoneLevels } from "./console.ts";
+import { alertName, busyHeadline, busyLevelWords, commentQueueWords, crowdSwitchWords, crowdedHeadline, crowdedPlaceWords, downSources, stateWords, cadenceWords, errorWords, listState, mapNight, monthlyTotals, outcomeWords, trendZones, zoneLevels } from "./console.ts";
 
 const forecast = (tonight) => ({
   tonight: { night: tonight, zones: [] },
@@ -153,4 +153,24 @@ test("busy now in words: levels only, never a number under 5", () => {
   const one = { id: "a", name: "Made-up strip", level: "busy" };
   assert.equal(busyHeadline({ blocks: [], areas: [one] }), "1 place is busy now.");
   assert.equal(busyHeadline({ blocks: [one], areas: [one] }), "2 places are busy now.");
+});
+
+test("crowded reports in the console: place names and the switch state in words, no counts of people", () => {
+  assert.equal(crowdedHeadline([]), "No place has 5 or more students saying it's crowded.");
+  const strip = { id: "strip", name: "Made-up strip", kind: "area" };
+  const block = { id: "third_100", name: "", kind: "block" };
+  assert.equal(crowdedHeadline([strip]), "Students say 1 place is crowded.");
+  assert.equal(crowdedHeadline([strip, block]), "Students say 2 places are crowded.");
+  assert.equal(crowdedPlaceWords(strip), "Made-up strip (area)");
+  assert.equal(crowdedPlaceWords(block), "third_100 (street block)");
+  assert.equal(crowdSwitchWords({ reports_enabled: true, reports_configured: true }), "Crowded here reports are on.");
+  assert.equal(
+    crowdSwitchWords({ reports_enabled: false, reports_configured: true }),
+    "Crowded here reports are off. Students can't report, and no place shows as crowded.",
+  );
+  assert.equal(
+    crowdSwitchWords({ reports_enabled: false, reports_configured: false }),
+    "Crowded here reports are off in the campus config, so they can't be turned on here.",
+  );
+  assert.equal(crowdSwitchWords({}), "This server doesn't have Crowded here reports.");
 });
