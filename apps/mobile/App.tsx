@@ -5,12 +5,13 @@ import { useEffect, useState } from "react";
 import { vars } from "nativewind";
 import { Pressable, Text, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
-import { onNewToken, signOut } from "./src/auth";
+import { AUTH_MODE, onNewToken, signOut } from "./src/auth";
 import { shownAlerts } from "./src/components/AlertPopup";
 import { onAreYouOkAnswer, registerAreYouOk } from "./src/notifications";
 import { turnOffPush } from "./src/push";
 import { themeVars } from "./src/campus";
 import { useCampus, type Session } from "./src/client";
+import { SESSION_ENDED_NOTE } from "./src/connection";
 import { AppFooter } from "./src/components/AppFooter";
 import { Login } from "./src/screens/Login";
 import { ParentHome } from "./src/screens/ParentHome";
@@ -19,16 +20,24 @@ import { StudentHome } from "./src/screens/StudentHome";
 
 // One app; the signed-in role decides the screens. Students never see parent screens and parents
 // never see student screens. The IUPD console is a separate website and never opens here.
-function Screens({ session, onLeave }: { session: Session; onLeave: () => void }) {
+function Screens({
+  session,
+  onLeave,
+  onEnded,
+}: {
+  session: Session;
+  onLeave: () => void;
+  onEnded?: () => void;
+}) {
   const [settings, setSettings] = useState(false);
   if (session.account.role !== "console" && settings) {
     return <Settings session={session} onBack={() => setSettings(false)} onDeleted={onLeave} />;
   }
   if (session.account.role === "student") {
-    return <StudentHome key={session.account.id} session={session} onLeave={onLeave} onSettings={() => setSettings(true)} />;
+    return <StudentHome key={session.account.id} session={session} onLeave={onLeave} onEnded={onEnded} onSettings={() => setSettings(true)} />;
   }
   if (session.account.role === "parent") {
-    return <ParentHome key={session.account.id} session={session} onLeave={onLeave} onSettings={() => setSettings(true)} />;
+    return <ParentHome key={session.account.id} session={session} onLeave={onLeave} onEnded={onEnded} onSettings={() => setSettings(true)} />;
   }
   return (
     <SafeAreaView className="flex-1 justify-center bg-background px-6 dark:bg-background-dark">
@@ -43,6 +52,7 @@ function Screens({ session, onLeave }: { session: Session; onLeave: () => void }
 export default function App() {
   const campus = useCampus();
   const [session, setSession] = useState<Session | null>(null);
+  const [notice, setNotice] = useState<string | null>(null); // why the sign-in screen is back
   // Pushed "Are you OK?" answers work before sign-in too (the push carries its own answer token).
   useEffect(() => {
     registerAreYouOk();
@@ -65,12 +75,25 @@ export default function App() {
     setSession(null);
     void signOut();
   };
+  // Demo sign-ins end when the server restarts: back to sign-in with a reason, not endless retries.
+  const ended = () => {
+    leave();
+    setNotice(SESSION_ENDED_NOTE);
+  };
+  const signedIn = (next: Session) => {
+    setNotice(null);
+    setSession(next);
+  };
   return (
     <SafeAreaProvider>
       {/* The campus brand color for every className that uses "primary" (IU's until it answers). */}
       <View style={[{ flex: 1 }, vars(themeVars(campus.theme))]}>
         <StatusBar style="auto" />
-        {session ? <Screens session={session} onLeave={leave} /> : <Login onSession={setSession} />}
+        {session ? (
+          <Screens session={session} onLeave={leave} onEnded={AUTH_MODE === "demo" ? ended : undefined} />
+        ) : (
+          <Login onSession={signedIn} notice={notice} />
+        )}
         <AppFooter />
       </View>
     </SafeAreaProvider>

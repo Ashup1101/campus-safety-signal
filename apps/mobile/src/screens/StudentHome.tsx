@@ -100,10 +100,12 @@ function Chip({ label, active, onPress }: { label: string; active: boolean; onPr
 export function StudentHome({
   session,
   onLeave,
+  onEnded,
   onSettings,
 }: {
   session: Session;
   onLeave: () => void;
+  onEnded?: () => void; // the server no longer knows this sign-in (client.ts useSocket)
   onSettings: () => void;
 }) {
   const dark = useColorScheme() === "dark";
@@ -304,7 +306,7 @@ export function StudentHome({
         break;
       }
     }
-  });
+  }, onEnded);
 
   // Notification buttons answer "Are you OK?" without opening the app.
   useEffect(() => {
