@@ -109,3 +109,31 @@ def test_a_cancelled_warning_leaves_the_map(api: tuple[Any, TestClient]) -> None
         )
         listed = client.get("/api/weather/open", headers=bearer(client, "student_sam")).json()
     assert first["polygons"] and listed["warnings"] == []
+
+
+def test_the_console_lists_warnings_in_force_with_source_and_drills(
+    api: tuple[Any, TestClient],
+) -> None:
+    app, client = api
+    hub = app.state.hub
+    soon = datetime.now(UTC) + timedelta(hours=1)
+    with client:
+        portal = client.portal
+        assert portal is not None
+        portal.call(hub.publish, warning(ends=soon, external_id="w1"))
+        portal.call(hub.publish, warning(ends=soon, verification="drill", external_id="d1"))
+        portal.call(hub.publish, warning(ends=soon - timedelta(hours=2), external_id="old"))
+        portal.call(hub.publish, warning(ends=soon, external_id="c1"))
+        portal.call(
+            hub.publish,
+            warning(ends=soon, status="Cancel", external_id="c2", references=("c1",)),
+        )
+        listed = client.get("/api/console/weather", headers=bearer(client, "console")).json()
+        student = client.get("/api/console/weather", headers=bearer(client, "student_sam"))
+        nobody = client.get("/api/console/weather")
+    assert sorted(w["test"] for w in listed["warnings"]) == [False, True]
+    for w in listed["warnings"]:
+        assert w["event"] == "Tornado Warning" and w["source"] == "fema_ipaws"
+        assert w["sender_name"] == "NWS Made-up" and w["polygons"] == [[list(p) for p in RING]]
+        assert datetime.fromisoformat(w["expires_at"]) > datetime.now(UTC)
+    assert student.status_code == 403 and nobody.status_code == 401

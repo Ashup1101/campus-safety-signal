@@ -442,10 +442,8 @@ def create_app(
     Me = Annotated[Account, Depends(current)]
     Console = Annotated[Account, Depends(console)]
 
-    @app.get("/api/weather/open")
-    def open_warnings(account: Me) -> dict[str, Any]:
-        """Weather warnings still in force, with their areas, for the map's Weather layer. Drills
-        and replays reach test accounts only, as their cards do."""
+    def warnings_in_force(*, tests: bool) -> list[dict[str, Any]]:
+        """Weather warnings still in force, soonest end first; drills and replays only if tests."""
         now = datetime.now(UTC)
         found = []
         for row in store.latest_with_expiry():
@@ -454,20 +452,33 @@ def create_app(
                 row["event"] is None
                 or str(row["status"]).lower() in ("expired", "cancel")
                 or ends <= now
-                or (row["test_only"] and not account.is_test)
+                or (row["test_only"] and not tests)
             ):
                 continue
             found.append(
                 {
                     "thread_id": row["thread_id"],
                     "event": row["event"],
+                    "source": row["source"],
                     "sender_name": row["sender_name"],
                     "expires_at": ends.isoformat(),
                     "polygons": json.loads(str(row["polygons"])) if row["polygons"] else [],
                     "test": bool(row["test_only"]),
                 }
             )
-        return {"warnings": sorted(found, key=lambda w: w["expires_at"])}
+        return sorted(found, key=lambda w: w["expires_at"])
+
+    @app.get("/api/weather/open")
+    def open_warnings(account: Me) -> dict[str, Any]:
+        """Weather warnings still in force, with their areas, for the map's Weather layer. Drills
+        and replays reach test accounts only, as their cards do."""
+        return {"warnings": warnings_in_force(tests=account.is_test)}
+
+    @app.get("/api/console/weather")
+    def console_weather(_: Console) -> dict[str, Any]:
+        """The console's Weather tab: every warning in force with its source and areas; drills
+        and replays too, flagged, so IUPD sees exactly what students and parents may see."""
+        return {"warnings": warnings_in_force(tests=True)}
 
     @app.get("/api/busy")
     def busy_list(account: Me) -> dict[str, Any]:
