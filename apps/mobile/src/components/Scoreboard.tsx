@@ -2,6 +2,8 @@ import { Text, View } from "react-native";
 import { brandColor } from "../campus";
 import { useCampus } from "../client";
 import Svg, { Defs, Pattern, Rect } from "react-native-svg";
+import type { LayerLoad } from "../mapLayers";
+import { scoreboardCells, scoreboardLabel } from "../scoreboard";
 import type { Tonight } from "../shared/api";
 import tokens from "../shared/tokens.json";
 
@@ -22,28 +24,24 @@ export function Stripe({ dark, height = 6 }: { dark: boolean; height?: number })
   );
 }
 
-function ago(minutes: number | null): string {
-  if (minutes === null) return "None";
-  if (minutes < 60) return `${minutes} min`;
-  if (minutes < 48 * 60) return `${Math.round(minutes / 60)} h`;
-  return `${Math.round(minutes / 1440)} d`;
-}
-
-// The scoreboard strip: ink panel, cream numerals, the stripe only while something is live.
-export function Scoreboard({ tonight, windowLabel, dark }: { tonight: Tonight; windowLabel: string; dark: boolean }) {
-  const cells = [
-    {
-      label: `Busiest, ${windowLabel.toLowerCase()}`,
-      value: tonight.top ? tokens.activity[tonight.top.level].label : "Quiet",
-      note: tonight.top?.name ?? "No busy streets",
-    },
-    { label: "Live alerts", value: String(tonight.live), note: tonight.live ? "Alert in progress" : "Nothing live" },
-    { label: "Last alert", value: ago(tonight.lastMinutes), note: tonight.lastMinutes === null ? "No alerts yet" : "ago" },
-  ];
+// The scoreboard strip: ink panel, cream numerals, the stripe only while something is live. Until
+// the map and alerts load it says checking / couldn't check, never a false all-clear (scoreboard.ts).
+export function Scoreboard({
+  tonight,
+  windowLabel,
+  load,
+  dark,
+}: {
+  tonight: Tonight;
+  windowLabel: string;
+  load: LayerLoad;
+  dark: boolean;
+}) {
+  const cells = scoreboardCells(tonight, windowLabel, load, (level) => tokens.activity[level].label);
   return (
     <View
       accessible
-      accessibilityLabel={cells.map((c) => `${c.label}: ${c.value}, ${c.note}`).join(". ")}
+      accessibilityLabel={scoreboardLabel(cells, load)}
       className="mt-3 overflow-hidden rounded-2xl bg-foreground dark:bg-foreground-dark"
     >
       {tonight.live > 0 ? <Stripe dark={dark} height={8} /> : <View className="h-2 bg-primary dark:bg-primary-dark" />}
