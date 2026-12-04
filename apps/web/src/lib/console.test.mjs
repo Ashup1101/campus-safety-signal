@@ -1,7 +1,7 @@
 // Console page helpers (web only). Node runs the TypeScript file directly. Made-up numbers.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { alertName, busyHeadline, busyLevelWords, commentQueueWords, crowdSwitchWords, crowdedHeadline, crowdedPlaceWords, downSources, stateWords, cadenceWords, errorWords, listState, mapNight, monthlyTotals, outcomeWords, trendZones, warningBounds, warningRow, weatherHeadline, zoneLevels } from "./console.ts";
+import { alertName, busyHeadline, busyLevelWords, commentQueueWords, crowdSwitchWords, crowdedHeadline, crowdedPlaceWords, downSources, stateWords, cadenceWords, errorWords, listState, mapNight, monthlyTotals, outcomeWords, trendZones, WEATHER_REFRESH_MS, warningBounds, warningRow, weatherHeadline, weatherStale, zoneLevels } from "./console.ts";
 
 const forecast = (tonight) => ({
   tonight: { night: tonight, zones: [] },
@@ -191,4 +191,13 @@ test("console weather: honest headline per state, Live or Drill rows, bounds for
   assert.deepEqual(warningBounds([live, drill]), [[-87.0, 38.0], [-86.4, 39.2]]);
   assert.equal(warningBounds([{ ...live, polygons: [] }]), null);
   assert.doesNotMatch(weatherHeadline([], "ok") + weatherHeadline(null, "error"), /\bsafe\b|risk/i);
+});
+
+test("console weather: a failed refresh keeps the list and says when it was last checked", () => {
+  const clock = () => "6:30 PM";
+  assert.equal(weatherStale("ok", Date.parse("2026-12-05T23:30:00Z"), clock), "");
+  assert.equal(weatherStale("loading", null, clock), "");
+  assert.equal(weatherStale("error", null, clock), "");
+  assert.equal(weatherStale("error", Date.parse("2026-12-05T23:30:00Z"), clock), "Couldn't refresh. This list is from 6:30 PM.");
+  assert.equal(WEATHER_REFRESH_MS, 60_000);
 });

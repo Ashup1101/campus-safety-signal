@@ -452,3 +452,11 @@ export function warningBounds(warnings: ConsoleWarning[]): [[number, number], [n
     [Math.max(...lons), Math.max(...lats)],
   ];
 }
+
+export const WEATHER_REFRESH_MS = 60_000;
+
+/** Under the headline after a failed refresh: the list kept is from the last good check. */
+export function weatherStale(load: WeatherLoad, lastOk: number | null, clock: (iso: string) => string): string {
+  if (load !== "error" || lastOk === null) return "";
+  return `Couldn't refresh. This list is from ${clock(new Date(lastOk).toISOString())}.`;
+}
