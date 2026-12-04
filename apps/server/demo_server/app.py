@@ -5,6 +5,7 @@ import contextlib
 import functools
 import json
 import logging
+import math
 import os
 import re
 import secrets
@@ -129,6 +130,19 @@ class ZoneBody(BaseModel):
 
 MAX_ZONES = 5
 AREA_M = 400.0
+
+
+NOT_NEAR_A_PLACE = "You're not at a place we count right now, so nothing was sent."
+
+
+def refusal_words(refused: busy.Refusal) -> str:
+    """A refused Crowded here report, in words, with the wait rounded up to whole minutes."""
+    minutes = max(1, math.ceil(refused.wait.total_seconds() / 60))
+    wait = f"{minutes} minute{'' if minutes == 1 else 's'}"
+    if refused.reason == "too_soon":
+        return f"You already reported. You can report again in {wait}."
+    times = busy.REPORTS_PER_HOUR
+    return f"You've reported {times} times this hour. You can report again in {wait}."
 
 
 class Here(BaseModel):
@@ -436,6 +450,24 @@ def create_app(
             raise HTTPException(403, "students and parents only")
         return busy_places.snapshot()
 
+    @app.post("/api/crowd-reports")
+    def crowd_report(body: Here, me: Me) -> dict[str, str]:
+        """Crowded here (v26): a student's one-tap report where they are. The point is placed on
+        an area or block and dropped here; it is never stored, logged or sent back."""
+        if me.role != "student":
+            raise HTTPException(403, "students only")
+        placed = busy_places.report(me.id, body.lat, body.lon)
+        if placed is None:
+            raise HTTPException(409, NOT_NEAR_A_PLACE)
+        if isinstance(placed, busy.Refusal):
+            raise HTTPException(429, refusal_words(placed))
+        until = busy_places.now() + busy.REPORT_WINDOW
+        return {"place": placed, "until": until.isoformat(timespec="seconds")}
+
+    @app.delete("/api/crowd-reports")
+    def crowd_undo(me: Me) -> dict[str, bool]:
+        return {"removed": busy_places.reports.undo(me.id)}
+
     @app.get("/api/console/busy")
     def console_busy(_: Console) -> dict[str, Any]:
         """The same list for the console, plus every configured place (level null under 5)."""
@@ -647,6 +679,7 @@ def create_app(
             )
         auth_user = store.auth_user(me.id)
         store.delete_account(me)
+        busy_places.reports.forget(me.id)
         for bearer in [t for t, account_id in tokens.items() if account_id == me.id]:
             tokens.pop(bearer)
         if supabase and auth_user:  # the sign-in identity goes too; retried later if this fails

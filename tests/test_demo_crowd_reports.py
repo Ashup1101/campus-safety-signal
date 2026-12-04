@@ -1,0 +1,98 @@
+"""Crowded here (v26 Task 3): a student's one-tap report and undo. Students only; the point is
+placed and dropped, never echoed or logged; limits answer in words. Made-up people."""
+
+import logging
+from pathlib import Path
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+from test_demo_links import signed_in
+
+from demo_server.app import create_app
+from demo_server.seed import Settings
+
+KIRKWOOD_400 = {"lat": 39.16655, "lon": -86.5290}  # inside the "Kirkwood Avenue" area
+FAR = {"lat": 39.1000, "lon": -86.4000}
+
+
+@pytest.fixture
+def api(tmp_path: Path) -> tuple[Any, TestClient]:
+    settings = Settings(
+        data_dir=tmp_path / "d",
+        warehouse=tmp_path / "n.duckdb",
+        tiles=tmp_path / "t",
+        manual=tmp_path / "none.yaml",
+    )
+    app = create_app(settings)
+    return app, TestClient(app)
+
+
+def bearer(client: TestClient, who: str) -> dict[str, str]:
+    token = client.post("/api/login", json={"account_id": who}).json()["token"]
+    return {"Authorization": f"Bearer {token}"}
+
+
+def test_only_students_report(api: tuple[Any, TestClient]) -> None:
+    _, client = api
+    assert client.post("/api/crowd-reports", json=KIRKWOOD_400).status_code == 401
+    for who in ("parent_mom", "console"):
+        refused = client.post("/api/crowd-reports", headers=bearer(client, who), json=KIRKWOOD_400)
+        assert refused.status_code == 403
+
+
+def test_a_report_names_the_place_and_never_echoes_the_point(
+    api: tuple[Any, TestClient], caplog: pytest.LogCaptureFixture
+) -> None:
+    app, client = api
+    with caplog.at_level(logging.DEBUG):
+        sent = client.post(
+            "/api/crowd-reports", headers=bearer(client, "student_sam"), json=KIRKWOOD_400
+        )
+    assert sent.status_code == 200
+    body = sent.json()
+    assert body["place"] == "Kirkwood Avenue" and body["until"]
+    assert "39.16655" not in sent.text and "39.16655" not in caplog.text
+    assert len(app.state.hub.busy.reports) == 1
+
+
+def test_far_bad_and_too_soon_are_refused_in_words(api: tuple[Any, TestClient]) -> None:
+    app, client = api
+    sam = bearer(client, "student_sam")
+    far = client.post("/api/crowd-reports", headers=sam, json=FAR)
+    assert far.status_code == 409 and "not at a place" in far.json()["detail"]
+    assert len(app.state.hub.busy.reports) == 0
+    bad = client.post("/api/crowd-reports", headers=sam, json={"lat": 200, "lon": 0})
+    assert bad.status_code == 422
+    assert client.post("/api/crowd-reports", headers=sam, json=KIRKWOOD_400).status_code == 200
+    again = client.post("/api/crowd-reports", headers=sam, json=KIRKWOOD_400)
+    assert again.status_code == 429
+    assert again.json()["detail"] == "You already reported. You can report again in 2 minutes."
+
+
+def test_undo_removes_the_report_once(api: tuple[Any, TestClient]) -> None:
+    app, client = api
+    sam = bearer(client, "student_sam")
+    client.post("/api/crowd-reports", headers=sam, json=KIRKWOOD_400)
+    assert client.delete("/api/crowd-reports", headers=sam).json() == {"removed": True}
+    assert client.delete("/api/crowd-reports", headers=sam).json() == {"removed": False}
+    assert len(app.state.hub.busy.reports) == 0
+
+
+def test_deleting_the_account_forgets_its_report(api: tuple[Any, TestClient]) -> None:
+    app, client = api
+    kim = signed_in(client, app.state.store, "kim@example.test", "student", "Kim")
+    assert client.post("/api/crowd-reports", headers=kim, json=KIRKWOOD_400).status_code == 200
+    assert client.delete("/api/me", headers=kim).status_code == 204
+    assert len(app.state.hub.busy.reports) == 0
+
+
+def test_too_many_this_hour_says_how_long_to_wait() -> None:
+    from datetime import timedelta
+
+    from campus_safety.busy import Refusal
+    from demo_server.app import refusal_words
+
+    words = refusal_words(Refusal("too_many", timedelta(minutes=41, seconds=10)))
+    assert words == "You've reported 6 times this hour. You can report again in 42 minutes."
+    assert refusal_words(Refusal("too_soon", timedelta(seconds=20))).endswith("in 1 minute.")
