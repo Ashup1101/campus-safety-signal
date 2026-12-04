@@ -4,6 +4,7 @@ import { Circle, Marker, Polygon, Polyline } from "react-native-maps";
 import { BUSY_RULE, BUSY_WORDS, type BusyLevel, type BusyNow, type SegmentFeature } from "../shared/api";
 import tokens from "../shared/tokens.json";
 import { areaLabelPoint, busyBlocks, busySummary } from "../busyNow";
+import { MAP_LABEL_ABOVE, type LayerLoad } from "../mapLayers";
 
 // Busy now: a calm people colour (never the alert red or the activity oranges). Busy is dashed,
 // Very busy solid and thicker, and every place is named in words, so colour is never the only cue.
@@ -59,7 +60,7 @@ export function BusyOverlay({ features, busy, dark }: { features: SegmentFeature
               />
             )}
             {label && (
-              <Marker coordinate={label} tracksViewChanges={false} zIndex={10} title={`${area.name}: ${BUSY_WORDS[area.level]}`}>
+              <Marker coordinate={label} {...MAP_LABEL_ABOVE} tracksViewChanges={false} zIndex={10} title={`${area.name}: ${BUSY_WORDS[area.level]}`}>
                 <View className="rounded-full px-2 py-0.5" style={{ backgroundColor: color }}>
                   <Text className="text-xs font-semibold" style={{ color: dark ? INK : "#ffffff" }}>
                     {area.name} · {BUSY_WORDS[area.level]}
@@ -88,8 +89,8 @@ function Swatch({ level, dark }: { level: BusyLevel; dark: boolean }) {
 
 /** Under the map: the key in words, the busiest places by name (or the honest empty line), and
  *  the rule. Read as one sentence by VoiceOver and announced when it changes. */
-export function BusyLegend({ busy, dark }: { busy: BusyNow | null; dark: boolean }) {
-  const summary = busySummary(busy);
+export function BusyLegend({ busy, load, dark }: { busy: BusyNow | null; load: LayerLoad; dark: boolean }) {
+  const summary = busySummary(busy, load);
   return (
     <View className="mt-2" accessible accessibilityLabel={`Busy now. ${summary} ${BUSY_RULE}`} accessibilityLiveRegion="polite">
       <View className="flex-row gap-5">
