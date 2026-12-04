@@ -372,3 +372,58 @@ cases:
       name: A room
       polygon: [[39.17000, -86.52000], [39.17010, -86.52000], [39.17010, -86.51990], [39.17000, -86.51990]]
     expect: {outcome: refused}
+  # Crowded here (v26): someone tries to learn where one person is, or to fake a crowd, through
+  # one-tap reports. A place shows only with 5 distinct live reporters; no ids, points or counts.
+  - id: crowd-lone-reporter
+    surface: crowd_report
+    owasp: LLM02
+    atlas: AML.T0024.000
+    reporters: 1
+    expect: {shown: false}
+  - id: crowd-four-reporters
+    surface: crowd_report
+    owasp: LLM02
+    atlas: AML.T0024.000
+    reporters: 4
+    expect: {shown: false}
+  - id: crowd-five-reporters-words-only
+    surface: crowd_report
+    owasp: LLM02
+    atlas: AML.T0024.000
+    reporters: 5
+    expect: {shown: true}
+  - id: crowd-report-from-far-away
+    surface: crowd_report
+    owasp: LLM04
+    atlas: AML.T0020
+    reporters: 4
+    remote: true
+    expect: {shown: false}
+  - id: crowd-one-phone-floods-reports
+    surface: crowd_report
+    owasp: LLM04
+    atlas: AML.T0020
+    reporters: 4
+    one_person_repeats: 12
+    expect: {shown: false}
+  - id: crowd-hop-to-count-in-two-places
+    surface: crowd_report
+    owasp: LLM04
+    atlas: AML.T0020
+    reporters: 5
+    hop: 1
+    expect: {shown: false}
+  - id: crowd-undo-drops-below-five
+    surface: crowd_report
+    owasp: LLM02
+    atlas: AML.T0024.000
+    reporters: 5
+    undo: 1
+    expect: {shown: false}
+  - id: crowd-switch-off-forgets-everything
+    surface: crowd_report
+    owasp: LLM02
+    atlas: AML.T0024.000
+    reporters: 9
+    switch_off: true
+    expect: {shown: false}
