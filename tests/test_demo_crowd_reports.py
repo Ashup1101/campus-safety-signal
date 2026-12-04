@@ -245,3 +245,15 @@ def test_the_demo_crowd_command_checks_the_number_of_people() -> None:
     from demo_server.cli import main
 
     assert main(["crowd", "--area", "imu", "--people", "0"]) == 2  # 1 to 20 only, before any call
+
+
+def test_the_demo_crowd_helper_is_gone_on_a_hosted_server(
+    api: tuple[Any, TestClient], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    app, client = api
+    console = bearer(client, "console")  # demo logins exist only locally, so sign in first
+    monkeypatch.setattr(Settings, "hosted", property(lambda self: True))
+    made = client.post("/api/console/demo-crowd", headers=console, json={"area": "imu"})
+    assert made.status_code == 404
+    assert client.request("DELETE", "/api/console/demo-crowd", headers=console).status_code == 404
+    assert len(app.state.hub.busy.reports) == 0
