@@ -12,7 +12,8 @@ import { MAP_LABEL_ABOVE, type LayerLoad } from "../mapLayers";
 // Places students say are crowded (v26) are drawn in plain ink with a dotted line and a people
 // icon on their label: a different pattern and shape, never a colour of their own, never red.
 const DASH = [10, 7];
-const DOTS = [1, 7];
+const DOTS = [1, 7]; // round caps on a block make these dots
+const AREA_DOTS = [3, 5]; // a shape's edge has no round caps: short dashes along it
 const INK = "#1c1416";
 const CREAM = "#f4ede4";
 
@@ -58,14 +59,16 @@ export function BusyOverlay({ features, busy, dark }: { features: SegmentFeature
                 radius={place.circle.radius_m}
                 strokeColor={ink}
                 strokeWidth={2}
-                lineDashPattern={DOTS}
+                fillColor={`${ink}14`}
+                lineDashPattern={AREA_DOTS}
               />
             ) : (
               <Polygon
                 coordinates={(place.polygon ?? []).map(([latitude, longitude]) => ({ latitude, longitude }))}
                 strokeColor={ink}
                 strokeWidth={2}
-                lineDashPattern={DOTS}
+                fillColor={`${ink}14`}
+                lineDashPattern={AREA_DOTS}
               />
             )}
             {label && (
