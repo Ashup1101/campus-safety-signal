@@ -108,3 +108,10 @@ export function allInView(rings: number[][][], view: MapRegion): boolean {
     return r === null || (r.south >= v.south && r.north <= v.north && r.west >= v.west && r.east <= v.east);
   });
 }
+
+/** Where a warning's label sits: the top middle of its ring, drawn just above it with
+ *  MAP_LABEL_ABOVE, so the name never covers the area's middle or the student's own dot. */
+export function weatherLabelPoint(ring: number[][]): Point | null {
+  const b = bounds([ring], []);
+  return b && { latitude: b.north, longitude: (b.west + b.east) / 2 };
+}

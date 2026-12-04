@@ -2,7 +2,7 @@ import { Fragment } from "react";
 import { Text, View } from "react-native";
 import { Marker, Polygon } from "react-native-maps";
 import tokens from "../shared/tokens.json";
-import { weatherSummary, type LayerLoad, type warningLines } from "../mapLayers";
+import { MAP_LABEL_ABOVE, weatherLabelPoint, weatherSummary, type LayerLoad, type warningLines } from "../mapLayers";
 
 type Line = ReturnType<typeof warningLines>[number];
 
@@ -20,7 +20,7 @@ export function WeatherOverlay({ lines, dark }: { lines: Line[]; dark: boolean }
       {lines.map((line) =>
         line.polygons.map((ring, i) => {
           const color = colorFor(line, dark);
-          const middle = ring.reduce(([a, b], [lat, lon]) => [a + lat / ring.length, b + lon / ring.length], [0, 0]);
+          const label = i === 0 ? weatherLabelPoint(ring) : null;
           return (
             <Fragment key={`${line.thread_id}-${i}`}>
               <Polygon
@@ -29,8 +29,8 @@ export function WeatherOverlay({ lines, dark }: { lines: Line[]; dark: boolean }
                 strokeWidth={2}
                 fillColor={`${color}22`}
               />
-              {i === 0 && (
-                <Marker coordinate={{ latitude: middle[0], longitude: middle[1] }} tracksViewChanges={false} zIndex={10} title={`${line.title}, ${line.until}`}>
+              {label && (
+                <Marker coordinate={label} {...MAP_LABEL_ABOVE} tracksViewChanges={false} zIndex={10} title={`${line.title}, ${line.until}`}>
                   <View className="rounded-full px-2 py-0.5" style={{ backgroundColor: color }}>
                     <Text className="text-xs font-semibold" style={{ color: dark ? "#1c1416" : "#ffffff" }}>
                       {line.title}
