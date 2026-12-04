@@ -1,6 +1,6 @@
-"""python -m demo_server serve | seed | drill | all-clear | replay <id>
+"""python -m demo_server serve | seed | drill | all-clear | replay <id> | crowd --area <id>
 
-drill, all-clear and replay talk to the running local server as the demo console account.
+drill, all-clear, replay and crowd talk to the running local server as the demo console account.
 """
 
 import argparse
@@ -20,12 +20,14 @@ PORT = 8100
 SERVER = f"http://127.0.0.1:{PORT}"
 
 
-def _post(path: str, body: dict[str, Any], token: str | None = None) -> dict[str, Any]:
+def _post(
+    path: str, body: dict[str, Any], token: str | None = None, method: str = "POST"
+) -> dict[str, Any]:
     headers = {"Content-Type": "application/json"}
     if token:
         headers["Authorization"] = f"Bearer {token}"
     request = urllib.request.Request(  # noqa: S310 (fixed loopback URL)
-        SERVER + path, json.dumps(body).encode(), headers, method="POST"
+        SERVER + path, json.dumps(body).encode(), headers, method=method
     )
     with urllib.request.urlopen(request, timeout=10) as response:  # noqa: S310
         data: dict[str, Any] = json.loads(response.read())
@@ -35,6 +37,16 @@ def _post(path: str, body: dict[str, Any], token: str | None = None) -> dict[str
 def _as_console(path: str, body: dict[str, Any] | None = None) -> None:
     token = _post("/api/login", {"account_id": "console"})["token"]
     print(_post(path, body or {}, token)["status"])
+
+
+def _crowd(area: str, people: int, clear: bool) -> None:
+    token = _post("/api/login", {"account_id": "console"})["token"]
+    if clear:
+        removed = _post("/api/console/demo-crowd", {}, token, "DELETE")["removed"]
+        print(f"Removed {removed} test reports.")
+        return
+    made = _post("/api/console/demo-crowd", {"area": area, "people": people}, token)
+    print(f"{made['people']} test students say {made['place']} is crowded.")
 
 
 def live_feed_on(no_live_feed: bool) -> bool:
@@ -57,7 +69,16 @@ def main(argv: list[str] | None = None) -> int:
     commands.add_parser("all-clear", help="send the drill all-clear")
     replay = commands.add_parser("replay", help="replay a past night (test accounts only)")
     replay.add_argument("replay_id")
+    crowd = commands.add_parser(
+        "crowd", help="test students report an area as crowded (local demo only)"
+    )
+    crowd.add_argument("--area", default="kirkwood", help="a busy_areas id in configs/campus.yaml")
+    crowd.add_argument("--people", type=int, default=5, help="1 to 20 (5 makes it show)")
+    crowd.add_argument("--clear", action="store_true", help="take every test report back")
     args = parser.parse_args(argv)
+    if args.command == "crowd" and not 1 <= args.people <= 20:
+        print("--people must be 1 to 20.")
+        return 2
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
     load_keys(names=DATABASE_KEYS)  # Postgres (Supabase) when .env sets it; never printed
 
@@ -86,6 +107,8 @@ def main(argv: list[str] | None = None) -> int:
         _as_console("/api/drill", {"action": "drill"})
     elif args.command == "all-clear":
         _as_console("/api/drill", {"action": "all_clear"})
+    elif args.command == "crowd":
+        _crowd(args.area, args.people, args.clear)
     else:
         _as_console(f"/api/replays/{args.replay_id}")
     return 0

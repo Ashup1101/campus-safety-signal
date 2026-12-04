@@ -134,6 +134,8 @@ AREA_M = 400.0
 
 REPORTS_OFF = "Crowded reports are switched off."
 NOT_NEAR_A_PLACE = "You're not at a place we count right now, so nothing was sent."
+DEMO_CROWD = "demo-crowd-"  # made-up reporters from the local demo helper (never real accounts)
+DEMO_CROWD_MAX = 20
 
 
 def refusal_words(refused: busy.Refusal) -> str:
@@ -144,6 +146,11 @@ def refusal_words(refused: busy.Refusal) -> str:
         return f"You already reported. You can report again in {wait}."
     times = busy.REPORTS_PER_HOUR
     return f"You've reported {times} times this hour. You can report again in {wait}."
+
+
+class DemoCrowd(BaseModel):
+    area: Annotated[str, Field(min_length=1, max_length=80)]
+    people: Annotated[int, Field(ge=1, le=DEMO_CROWD_MAX)] = 5
 
 
 class Here(BaseModel):
@@ -215,6 +222,15 @@ def create_app(
         return campus_config.crowd_reports and store.setting("crowd_reports_enabled", "on") == "on"
 
     busy_places.reports_enabled = crowd_reports_on()
+
+    def clear_demo_crowd() -> int:
+        """Forget every demo helper reporter (and its limits); how many had a live report."""
+        removed = 0
+        for i in range(DEMO_CROWD_MAX):
+            removed += busy_places.reports.place(f"{DEMO_CROWD}{i}") is not None
+            busy_places.reports.forget(f"{DEMO_CROWD}{i}")
+        return removed
+
     if settings.push_mode == "expo":  # closed apps hear alerts too; off by default
         sender = push.ExpoPushSender(os.environ.get("EXPO_ACCESS_TOKEN") or None)
         hub.push = push.PushChannel(store, sender, lambda: datetime.now(UTC))
@@ -502,6 +518,35 @@ def create_app(
             {"id": a.id, "name": a.name, "level": levels.get(a.id)} for a in busy_places.areas
         ]
         return {**snapshot, "places": places, "reports_configured": campus_config.crowd_reports}
+
+    @app.post("/api/console/demo-crowd")
+    async def demo_crowd(body: DemoCrowd, _: Console) -> dict[str, Any]:
+        """Local demo only: DEMO_CROWD made-up test students report at an area's centre, so the
+        rehearsal can show a crowded place without five phones. Re-running moves them."""
+        if settings.hosted:
+            raise HTTPException(404, "Not Found")
+        if not crowd_reports_on():
+            raise HTTPException(403, REPORTS_OFF)
+        area = next((a for a in busy_places.areas if a.id == body.area), None)
+        if area is None:
+            raise HTTPException(404, "no such area")
+        lat, lon = area.center or (
+            sum(p[0] for p in area.polygon) / len(area.polygon),
+            sum(p[1] for p in area.polygon) / len(area.polygon),
+        )
+        clear_demo_crowd()
+        for i in range(body.people):
+            busy_places.report(f"{DEMO_CROWD}{i}", lat, lon)
+        await hub.broadcast_busy()
+        return {"place": area.name, "people": body.people}
+
+    @app.delete("/api/console/demo-crowd")
+    async def demo_crowd_clear(_: Console) -> dict[str, int]:
+        if settings.hosted:
+            raise HTTPException(404, "Not Found")
+        removed = clear_demo_crowd()
+        await hub.broadcast_busy()
+        return {"removed": removed}
 
     @app.get("/api/console/errors")
     def console_errors(_: Console) -> dict[str, Any]:

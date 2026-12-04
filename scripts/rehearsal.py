@@ -4,7 +4,8 @@ A temporary demo server (SQLite, fake push, no live feeds) plays the demo's main
 real socket and prints one pass/fail line per beat:
 drill -> the student and parent both get it -> the student's phone says it was shown -> "I'm safe"
 reaches the parent -> "Are you OK?" round trip -> all-clear closes the card -> a real-shaped NWS
-weather replay arrives as a weather warning, its update joins the card, and it closes Expired.
+weather replay arrives as a weather warning, its update joins the card, and it closes Expired ->
+5 test students say Kirkwood is crowded and it shows -> IUPD switches reports off and it goes.
 Run: make demo-rehearsal. Exit 1 if any beat fails. Made-up test accounts only.
 """
 
@@ -108,6 +109,25 @@ def rehearse(root: Path) -> list[tuple[str, bool]]:
                 (
                     "Weather card closes Expired",
                     ended["status"] == "Expired" and bool(ended["closed"]),
+                )
+            )
+            client.post(
+                "/api/console/demo-crowd", headers=console, json={"area": "kirkwood", "people": 5}
+            )
+            shown: list[dict[str, Any]] = []
+            for _ in range(5):  # skip a busy list sent before the reports (on connect)
+                shown = _until(mom, "busy")["reported"]
+                if shown:
+                    break
+            beats.append(
+                ("5 crowded reports show the place", "kirkwood" in [p["id"] for p in shown])
+            )
+            client.post("/api/console/crowd-switch/off", headers=console)
+            off = _until(mom, "busy")
+            beats.append(
+                (
+                    "Switching reports off hides it",
+                    off["reported"] == [] and not off["reports_enabled"],
                 )
             )
     return beats
