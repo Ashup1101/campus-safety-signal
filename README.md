@@ -161,6 +161,13 @@ word for word; a thread closes only on the source's own all-clear word (`all_cle
   here off (it asks first), which forgets every report at once and survives a restart.
   `crowd_reports: false` in `configs/campus.yaml` keeps it off for a campus. For the demo:
   `make demo-crowd AREA=kirkwood` (5 made-up test students, local only; `CLEAR=1` removes them).
+- **Weather shows the whole warning.** Opening the Weather layer moves the map so every warning
+  in force fits, with your own dot; it moves again when a warning starts or ends. Tap a warning
+  under the map to see only that one. "Back to campus" appears whenever the map has left campus,
+  and choosing another layer goes back on its own. With Reduce Motion on, the map jumps instead.
+- **Console Weather tab.** IUPD sees the same warnings on a map and as a list (Live or Drill, end
+  time, who sent it), refreshed every minute. If a check fails, it keeps the last list and says
+  when it was from; it never shows "none" before it has checked.
 
 ## Weather warnings
 
