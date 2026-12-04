@@ -13,7 +13,7 @@ export const DRAFT_BANNER = "Draft: needs legal review. Not in effect; for the l
 export const PRIVACY: LegalDoc = {
   title: "Privacy policy (draft)",
   version: "2026-11-draft-1",
-  updated: "2026-12-01",
+  updated: "2026-12-03",
   sections: [
     {
       heading: "What this service is",
@@ -38,6 +38,7 @@ export const PRIVACY: LegalDoc = {
         "Your location history. Live location is shared only when you turn sharing on, held in memory while a linked parent is viewing, and never saved.",
         "Check-in answers: your phone sends one word (in your home area, near home or on campus, or away) to the parent who asked, and it is not kept. Your home area stays on your phone.",
         "Where you were for Busy now. If you turn Busy now on, your phone checks in every 3 minutes while the app is open. The server places the point on the nearest street block and any listed public place, then drops the point; only that place and the time stay in memory for 10 minutes, to count people. Nothing is written to a database or a log, and closing the app or turning Busy now off forgets you at once.",
+        "Where you were for a Crowded here report. A report is one tap, sent only when you press the button. Your location is used once to find the place you're at, then dropped; only that place and the time stay in memory for 20 minutes. You can take it back while it counts, deleting your account forgets it, and nothing is written to a database or a log.",
       ],
     },
     {
@@ -70,7 +71,7 @@ export const PRIVACY: LegalDoc = {
 export const TERMS: LegalDoc = {
   title: "Terms of use (draft)",
   version: "2026-11-draft-1",
-  updated: "2026-12-01",
+  updated: "2026-12-03",
   sections: [
     {
       heading: "Not an emergency service",
@@ -112,6 +113,7 @@ export const TERMS: LegalDoc = {
       paragraphs: [
         "Busy now shows street blocks and public places where 5 or more students who chose to share are right now, as Busy or Very busy. It never shows who, never a number, and never names a business.",
         "It is a rough picture from students who opted in, not a count of everyone there, and it says nothing about whether a place is safe. Do not use it to find or follow a person.",
+        "Students can also tap Crowded here to say the place they're at is crowded. A place shows as \"Students say crowded\" only once 5 or more students report it within 20 minutes, and never who. Each student counts once, and reports are limited to one every 2 minutes and 6 an hour. Do not report a place you are not at. Campus police can switch Crowded here reports off, which forgets every report at once.",
       ],
     },
     {
