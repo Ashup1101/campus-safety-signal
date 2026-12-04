@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { BACK_WORDS, LAYERS, WEATHER_CHECKING, awayFromCampus, fitWords, weatherFit, WEATHER_EMPTY, WEATHER_UNKNOWN, allInView, fitRegion, inView, warningLines, weatherLabelPoint, weatherSummary } from "./mapLayers.ts";
+import { BACK_WORDS, LAYERS, WEATHER_CHECKING, awayFromCampus, fitWords, focusRegion, focusWords, weatherFit, WEATHER_EMPTY, WEATHER_UNKNOWN, allInView, fitRegion, inView, warningLines, weatherLabelPoint, weatherSummary } from "./mapLayers.ts";
 import { campusTime } from "./shared/api.ts";
 
 const clock = (iso) => campusTime(iso, "America/Indiana/Indianapolis");
@@ -108,4 +108,15 @@ test("away from campus: the centre is off screen or the map is zoomed far out", 
   assert.equal(fitWords(1), "Map moved to show the weather warning.");
   assert.equal(fitWords(2), "Map moved to show 2 weather warnings.");
   assert.equal(BACK_WORDS, "Map back on campus.");
+});
+
+test("focusing one warning fits only its rings, and says which", () => {
+  const lines = [
+    { thread_id: "a", title: "Tornado Warning", polygons: [square(38.9, -86.3, 0.1)] },
+    { thread_id: "b", title: "Flood Warning", polygons: [square(39.5, -86.9, 0.1)] },
+  ];
+  const one = focusRegion(lines, "b", CAMPUS);
+  assert.ok(one && allInView(lines[1].polygons, one) && !inView(lines[0].polygons, one));
+  assert.equal(focusRegion(lines, "gone", CAMPUS), null);
+  assert.equal(focusWords("Flood Warning"), "Map moved to show Flood Warning.");
 });

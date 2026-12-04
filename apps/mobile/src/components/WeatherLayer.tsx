@@ -1,5 +1,5 @@
 import { Fragment } from "react";
-import { Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import { Marker, Polygon } from "react-native-maps";
 import tokens from "../shared/tokens.json";
 import { MAP_LABEL_ABOVE, weatherLabelPoint, weatherSummary, type LayerLoad, type warningLines } from "../mapLayers";
@@ -47,20 +47,40 @@ export function WeatherOverlay({ lines, dark }: { lines: Line[]; dark: boolean }
 }
 
 /** Under the map: each warning with a stripe, "Live" (or the drill word), its name and end time. */
-export function WeatherLegend({ lines, load, dark }: { lines: Line[]; load: LayerLoad; dark: boolean }) {
+export function WeatherLegend({
+  lines,
+  load,
+  dark,
+  onFocus,
+}: {
+  lines: Line[];
+  load: LayerLoad;
+  dark: boolean;
+  onFocus?: (threadId: string) => void; // a line shows its own warning on the map (v27)
+}) {
   const summary = weatherSummary(lines, load);
   return (
-    <View className="mt-2" accessible accessibilityLabel={`Weather. ${summary}`} accessibilityLiveRegion="polite">
+    <View className="mt-2">
       {lines.length === 0 ? (
-        <Text className="text-sm text-foreground dark:text-foreground-dark">{summary}</Text>
+        <Text className="text-sm text-foreground dark:text-foreground-dark" accessibilityLabel={`Weather. ${summary}`} accessibilityLiveRegion="polite">
+          {summary}
+        </Text>
       ) : (
         lines.map((line) => (
-          <View key={line.thread_id} className="mt-1 flex-row items-stretch gap-2">
+          <Pressable
+            key={line.thread_id}
+            accessibilityRole="button"
+            accessibilityLabel={`Show ${line.title} on the map`}
+            accessibilityHint={`${line.test ? "Drill" : "Live"}, ${line.until.toLowerCase()}.`}
+            onPress={() => onFocus?.(line.thread_id)}
+            className="mt-1 min-h-11 flex-row items-stretch gap-2 active:opacity-60"
+          >
             <View className="w-1 rounded-full" style={{ backgroundColor: colorFor(line, dark) }} />
-            <Text className="py-0.5 text-sm text-foreground dark:text-foreground-dark">
+            <Text className="flex-1 self-center py-0.5 text-sm text-foreground dark:text-foreground-dark">
               <Text className="font-semibold">{line.test ? "Drill" : "Live"}</Text> · {line.title} · {line.until}
             </Text>
-          </View>
+            <Text className="self-center text-xs font-semibold text-muted-foreground dark:text-muted-foreground-dark">Show</Text>
+          </Pressable>
         ))
       )}
       <Text className="mt-1 text-xs text-muted-foreground dark:text-muted-foreground-dark">

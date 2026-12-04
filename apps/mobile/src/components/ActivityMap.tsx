@@ -17,7 +17,7 @@ import {
   type TimeWindow,
 } from "../shared/api";
 import tokens from "../shared/tokens.json";
-import { BACK_WORDS, MAP_LABEL_ABOVE, awayFromCampus, fitWords, weatherFit, type MapLayer, type MapRegion } from "../mapLayers";
+import { BACK_WORDS, MAP_LABEL_ABOVE, awayFromCampus, fitWords, focusRegion, focusWords, weatherFit, type MapLayer, type MapRegion } from "../mapLayers";
 import { Button } from "./ui/Button";
 import { BusyOverlay } from "./BusyLayer";
 import { WeatherOverlay } from "./WeatherLayer";
@@ -51,6 +51,7 @@ export function ActivityMap({
   layer = "activity",
   busy = null,
   weather = [],
+  focus = null,
 }: {
   segments: Segments | null;
   window: TimeWindow;
@@ -61,6 +62,7 @@ export function ActivityMap({
   layer?: MapLayer; // Activity draws streets, dots and labels; the other layers draw their own
   busy?: BusyNow | null; // Busy now: blocks and places with 5 or more students, as words
   weather?: ReturnType<typeof warningLines>; // Weather: warnings in force with their areas
+  focus?: { id: string; at: number } | null; // Weather: one warning chosen under the map
 }) {
   const campus = useCampus();
   const features = layer === "activity" ? (segments?.features ?? []) : [];
@@ -94,6 +96,12 @@ export function ActivityMap({
     }
     // Only a layer change or a warning starting or ending moves the map, never a re-render.
   }, [layer, warningKey]);
+  useEffect(() => {
+    if (!focus || layer !== "weather") return;
+    const target = focusRegion(weather, focus.id, home);
+    const line = weather.find((w) => w.thread_id === focus.id);
+    if (target && line) moveTo(target, focusWords(line.title));
+  }, [focus]);
   return (
     <View style={{ flex: 1 }}>
     <MapView

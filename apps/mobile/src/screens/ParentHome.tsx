@@ -92,6 +92,7 @@ export function ParentHome({
   const [clock, setClock] = useState<Clock | null>(null);
   const [chosen, setChosen] = useState<TimeWindow | null>(null);
   const [layer, setLayer] = useState<MapLayer>("activity");
+  const [focus, setFocus] = useState<{ id: string; at: number } | null>(null); // one warning on the map
   const [busy, setBusy] = useState<BusyNow | null>(null);
   const [busyLoad, setBusyLoad] = useState<LayerLoad>("loading");
   const kept = (load: LayerLoad): LayerLoad => (load === "ok" ? "ok" : "error"); // a failed refresh keeps the last list
@@ -360,11 +361,11 @@ export function ParentHome({
           </View>
         ) : (
           <View className="mt-3 h-80 overflow-hidden rounded-card">
-            <ActivityMap segments={segments} window={window} dark={dark} onSelect={() => {}} points={points} students={students} layer={layer} busy={busy} weather={weather} />
+            <ActivityMap segments={segments} window={window} dark={dark} onSelect={() => {}} points={points} students={students} layer={layer} busy={busy} weather={weather} focus={focus} />
           </View>
         )}
         {layer === "busy" && mapView !== "loading" && mapView !== "error" && <BusyLegend busy={busy} load={busyLoad} dark={dark} />}
-        {layer === "weather" && mapView !== "loading" && mapView !== "error" && <WeatherLegend lines={weather} load={weatherLoad} dark={dark} />}
+        {layer === "weather" && mapView !== "loading" && mapView !== "error" && <WeatherLegend lines={weather} load={weatherLoad} dark={dark} onFocus={(id) => setFocus({ id, at: Date.now() })} />}
         {layer === "activity" && (
           <View className="mt-2 flex-row self-start rounded-full bg-muted p-1 dark:bg-muted-dark">
             {(["late_night", "event_night", ...(withTonight ? (["tonight"] as const) : [])] as const).map((w) => (
