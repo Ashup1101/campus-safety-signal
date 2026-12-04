@@ -16,7 +16,7 @@ import math
 import secrets
 import uuid
 from collections import Counter, defaultdict, deque
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta
 from time import monotonic
@@ -30,7 +30,7 @@ from demo_server import consents, signing
 from demo_server.area import area_for
 from demo_server.mailbox import MailboxChannel
 from demo_server.store import Account, Store, polygon_rings
-from demo_server.threads import Threads
+from demo_server.threads import THREAD_GAP, Threads
 
 SHARING = ("on", "paused", "off")
 CLIENTS = ("web", "ios")
@@ -653,6 +653,18 @@ class Hub:
                 data,
             )
         return True
+
+    def restore_threads(self, words: Mapping[str, tuple[str, ...]]) -> int:
+        """At start-up: reopen the alert threads the store still shows open (memory starts empty),
+        so an all-clear after a restart closes the card people see as live. `words` maps a source
+        name to its all-clear words (the campus config)."""
+        now = datetime.now(UTC)
+        rows = self.store.thread_alerts_since(now - THREAD_GAP)
+        live = self.threads.restore(rows, now, words)
+        self._live.update(live)
+        if live:
+            log.info("%d open alert threads restored", len(live))
+        return len(live)
 
     async def expire(self, now: datetime) -> int:
         """Close every thread whose latest alert's end time has passed: one "Expired" message,

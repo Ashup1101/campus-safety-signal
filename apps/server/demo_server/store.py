@@ -1353,6 +1353,19 @@ class Store:
         return [dict(zip(keys, row, strict=True)) for row in rows]
 
     @_locked
+    def thread_alerts_since(self, since: datetime) -> list[dict[str, object]]:
+        """Every alert of each thread updated since then, oldest first (never the text): what
+        Threads.restore reopens after a restart."""
+        rows = self._db.execute(
+            "select thread_id, source, kind, status, external_id, test_only, received_at"
+            " from alerts where thread_id in (select thread_id from alerts group by thread_id"
+            " having max(received_at) >= ?) order by received_at, id",
+            (since.isoformat(),),
+        )
+        keys = ["thread_id", "source", "kind", "status", "external_id", "test_only", "received_at"]
+        return [dict(zip(keys, row, strict=True)) for row in rows]
+
+    @_locked
     def metric_rows(
         self,
     ) -> tuple[list[tuple[Any, ...]], list[tuple[Any, ...]], list[tuple[Any, ...]]]:
