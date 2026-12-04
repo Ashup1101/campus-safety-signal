@@ -403,3 +403,52 @@ export function busyHeadline(busy: Pick<ConsoleBusy, "blocks" | "areas">): strin
   if (count === 0) return "No place has 5 or more students sharing right now.";
   return `${count} ${count === 1 ? "place is" : "places are"} busy now.`;
 }
+
+/** A weather warning in force, as the console's Weather tab gets it (v27). Rings are [lat, lon]. */
+export interface ConsoleWarning {
+  thread_id: string;
+  event: string;
+  source: string;
+  sender_name: string | null;
+  expires_at: string;
+  polygons: number[][][];
+  test: boolean;
+}
+
+export type WeatherLoad = "loading" | "ok" | "error";
+
+/** The Weather tab's first line: never "none" until the list came back (no false all-clear). */
+export function weatherHeadline(warnings: ConsoleWarning[] | null, load: WeatherLoad): string {
+  if (warnings === null || (warnings.length === 0 && load !== "ok")) {
+    return load === "error"
+      ? "Couldn't check for weather warnings, so this is not an all-clear."
+      : "Checking for weather warnings…";
+  }
+  if (warnings.length === 0) return "No weather warnings in force for this area.";
+  return warnings.length === 1 ? "1 weather warning in force." : `${warnings.length} weather warnings in force.`;
+}
+
+const SOURCE_NAMES: Record<string, string> = { fema_ipaws: "FEMA IPAWS" };
+
+/** One warning in the list: "Live" or "Drill" in words, its name, end time and who sent it. */
+export function warningRow(w: ConsoleWarning, clock: (iso: string) => string) {
+  const source = SOURCE_NAMES[w.source] ?? w.source;
+  return {
+    label: w.test ? "Drill" : "Live",
+    title: w.event,
+    until: `Until ${clock(w.expires_at)}`,
+    from: w.sender_name ? `${w.sender_name} (${source})` : source,
+  };
+}
+
+/** [[west, south], [east, north]] around every warning area, for the map to fit; null if none. */
+export function warningBounds(warnings: ConsoleWarning[]): [[number, number], [number, number]] | null {
+  const points = warnings.flatMap((w) => w.polygons.flat());
+  if (points.length === 0) return null;
+  const lats = points.map(([lat]) => lat);
+  const lons = points.map(([, lon]) => lon);
+  return [
+    [Math.min(...lons), Math.min(...lats)],
+    [Math.max(...lons), Math.max(...lats)],
+  ];
+}

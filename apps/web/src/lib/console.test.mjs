@@ -1,7 +1,7 @@
 // Console page helpers (web only). Node runs the TypeScript file directly. Made-up numbers.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { alertName, busyHeadline, busyLevelWords, commentQueueWords, crowdSwitchWords, crowdedHeadline, crowdedPlaceWords, downSources, stateWords, cadenceWords, errorWords, listState, mapNight, monthlyTotals, outcomeWords, trendZones, zoneLevels } from "./console.ts";
+import { alertName, busyHeadline, busyLevelWords, commentQueueWords, crowdSwitchWords, crowdedHeadline, crowdedPlaceWords, downSources, stateWords, cadenceWords, errorWords, listState, mapNight, monthlyTotals, outcomeWords, trendZones, warningBounds, warningRow, weatherHeadline, zoneLevels } from "./console.ts";
 
 const forecast = (tonight) => ({
   tonight: { night: tonight, zones: [] },
@@ -173,4 +173,22 @@ test("crowded reports in the console: place names and the switch state in words,
     "Crowded here reports are off in the campus config, so they can't be turned on here.",
   );
   assert.equal(crowdSwitchWords({}), "This server doesn't have Crowded here reports.");
+});
+
+test("console weather: honest headline per state, Live or Drill rows, bounds for the map (v27)", () => {
+  const ring = [[39.0, -86.6], [39.2, -86.6], [39.2, -86.4], [39.0, -86.4]];
+  const live = { thread_id: "a", event: "Tornado Warning", source: "fema_ipaws", sender_name: "NWS Made-up", expires_at: "2026-12-05T23:30:00+00:00", polygons: [ring], test: false };
+  const drill = { ...live, thread_id: "b", test: true, polygons: [[[38.0, -87.0], [38.1, -87.0], [38.1, -86.9]]] };
+  assert.equal(weatherHeadline(null, "loading"), "Checking for weather warnings…");
+  assert.equal(weatherHeadline(null, "error"), "Couldn't check for weather warnings, so this is not an all-clear.");
+  assert.equal(weatherHeadline([], "ok"), "No weather warnings in force for this area.");
+  assert.equal(weatherHeadline([live], "ok"), "1 weather warning in force.");
+  assert.equal(weatherHeadline([live, drill], "error"), "2 weather warnings in force.");
+  const row = warningRow(live, () => "6:30 PM");
+  assert.deepEqual(row, { label: "Live", title: "Tornado Warning", until: "Until 6:30 PM", from: "NWS Made-up (FEMA IPAWS)" });
+  assert.equal(warningRow(drill, () => "6:30 PM").label, "Drill");
+  assert.equal(warningRow({ ...live, sender_name: null }, () => "x").from, "FEMA IPAWS");
+  assert.deepEqual(warningBounds([live, drill]), [[-87.0, 38.0], [-86.4, 39.2]]);
+  assert.equal(warningBounds([{ ...live, polygons: [] }]), null);
+  assert.doesNotMatch(weatherHeadline([], "ok") + weatherHeadline(null, "error"), /\bsafe\b|risk/i);
 });

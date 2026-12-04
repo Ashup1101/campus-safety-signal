@@ -20,6 +20,7 @@ import { ConsoleOutlook } from "@/components/console-outlook";
 import { ConsolePilot } from "@/components/console-pilot";
 import { ConsoleReassurance } from "@/components/console-reassurance";
 import { ConsoleTrends } from "@/components/console-trends";
+import { ConsoleWeather } from "@/components/console-weather";
 import {
   Card,
   CardContent,
@@ -51,6 +52,7 @@ const TABS = [
   "Cross-check",
   "Archive",
   "Alerts",
+  "Weather",
   "Notes",
   "Models",
   "Pilot",
@@ -514,6 +516,14 @@ export function ConsoleTabs({
                 Family check-ins (counts only, since the demo started)
               </h3>
               <ConsoleReassurance token={token} />
+            </Panel>
+          )}
+          {tab === name && name === "Weather" && (
+            <Panel
+              title="Weather warnings"
+              description="Warnings in force from FEMA IPAWS, on a map and as a list, as students and parents see them."
+            >
+              <ConsoleWeather token={token} dark={dark} />
             </Panel>
           )}
           {tab === name && name === "Notes" && (
