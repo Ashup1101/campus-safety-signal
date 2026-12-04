@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { OFFLINE_AFTER_MS, connectionState, reconnectDelay } from "./connection";
+import { OFFLINE_AFTER_MS, afterClose, connectionState, reconnectDelay, sessionCheckOf, type SessionCheck } from "./connection";
 import { Outbox } from "./outbox";
 
 const newId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
@@ -96,10 +96,27 @@ export async function apiSend(
   });
 }
 
+/** Whether the server still knows this sign-in (connection.ts sessionCheckOf). */
+export async function sessionCheck(token: string): Promise<SessionCheck> {
+  try {
+    const response = await fetch(`${SERVER}/api/session`, { headers: { Authorization: `Bearer ${token}` } });
+    return sessionCheckOf(response.status);
+  } catch {
+    return sessionCheckOf(null); // no answer: not a reason to sign out
+  }
+}
+
 type Send = (message: ClientMessage) => void;
 
-export function useSocket(token: string, onMessage: (message: ServerMessage, send: Send) => void) {
+/** onEnded: called once, instead of retrying, when a refused socket turns out to be an ended
+ *  sign-in (demo mode; Supabase ends its own sessions). Without it the socket only retries. */
+export function useSocket(
+  token: string,
+  onMessage: (message: ServerMessage, send: Send) => void,
+  onEnded?: () => void,
+) {
   const handler = useRef(onMessage);
+  const ended = useRef(onEnded);
   const socket = useRef<WebSocket | null>(null);
   const [connected, setConnected] = useState(false);
   // Reconnecting for the first 3 s after a drop, then Offline (connection.ts); retries back off.
@@ -122,6 +139,7 @@ export function useSocket(token: string, onMessage: (message: ServerMessage, sen
   );
   useEffect(() => {
     handler.current = onMessage;
+    ended.current = onEnded;
   });
   useEffect(() => {
     let closed = false;
@@ -129,8 +147,10 @@ export function useSocket(token: string, onMessage: (message: ServerMessage, sen
     let attempt = 0;
     const open = () => {
       const ws = new WebSocket(`${SERVER.replace(/^http/, "ws")}/ws?token=${encodeURIComponent(token)}`);
+      let opened = false;
       socket.current = ws;
       ws.onopen = () => {
+        opened = true;
         attempt = 0;
         setConnected(true);
         setLostAt(null);
@@ -140,7 +160,17 @@ export function useSocket(token: string, onMessage: (message: ServerMessage, sen
       ws.onclose = () => {
         setConnected(false);
         setLostAt((at) => at ?? Date.now());
-        if (!closed) retry = setTimeout(open, reconnectDelay(attempt++));
+        if (closed) return;
+        const later = () => {
+          if (!closed) retry = setTimeout(open, reconnectDelay(attempt++));
+        };
+        if (!ended.current || afterClose(opened) === "retry") return later();
+        void sessionCheck(token).then((check) => {
+          if (closed) return;
+          if (afterClose(opened, check) !== "sign_out") return later();
+          closed = true;
+          ended.current?.();
+        });
       };
     };
     open();

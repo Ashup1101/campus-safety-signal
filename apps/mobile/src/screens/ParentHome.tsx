@@ -64,10 +64,12 @@ function sharingText(s: Student): string {
 export function ParentHome({
   session,
   onLeave,
+  onEnded,
   onSettings,
 }: {
   session: Session;
   onLeave: () => void;
+  onEnded?: () => void; // the server no longer knows this sign-in (client.ts useSocket)
   onSettings: () => void;
 }) {
   const campus = useCampus();
@@ -226,7 +228,7 @@ export function ParentHome({
         setNotice(`${message.student_name} arrived home.`);
         break;
     }
-  });
+  }, onEnded);
 
   const withTonight = hasTonight(segments);
   const picked = chosen === "tonight" && !withTonight ? null : chosen;

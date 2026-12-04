@@ -180,8 +180,10 @@ function EmailSignIn({ onSession }: { onSession: (session: Session) => void }) {
 
 export function Login({
   onSession,
+  notice = null,
 }: {
   onSession: (session: Session) => void;
+  notice?: string | null; // why this screen is back (a sign-in that ended)
 }) {
   const dark = useColorScheme() === "dark";
   const campus = useCampus();
@@ -191,7 +193,7 @@ export function Login({
   const [name, setName] = useState("");
   const [role, setRole] = useState<"student" | "parent">("student");
   const [link, setLink] = useState("");
-  const [note, setNote] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(notice);
   const offline = () =>
     setNote("The demo server is not running. Start it with `make demo`.");
   const sent = "We sent a sign-in link to your mailbox. Paste it below.";
