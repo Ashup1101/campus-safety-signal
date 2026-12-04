@@ -23,6 +23,10 @@ MIN_GAP = timedelta(seconds=170)  # one check-in per 3 minutes, with a little ti
 MIN_PEOPLE = 5
 VERY_BUSY = 15
 REFRESH_SECONDS = 180.0  # the busy list goes out every 3 minutes (when it changed)
+REPORT_WINDOW = timedelta(minutes=20)  # a "Crowded here" report counts this long (v26)
+REPORT_GAP = timedelta(minutes=2)
+REPORTS_PER_HOUR = 6
+_HOUR = timedelta(hours=1)
 Lines = tuple[tuple[tuple[float, float], ...], ...]  # (lon, lat) lines of one street block
 
 
@@ -107,6 +111,74 @@ class PresenceTracker:
 
     def __len__(self) -> int:
         return len(self._seen)
+
+
+@dataclass(frozen=True)
+class Refusal:
+    """Why a crowd report was not taken ("too_soon" or "too_many") and how long to wait."""
+
+    reason: str
+    wait: timedelta
+
+
+@dataclass
+class CrowdReports:
+    """Crowded here (v26): each student's one live report (block and areas, never the point), in
+    memory only, for REPORT_WINDOW. A new report replaces the old one, so a person counts once."""
+
+    _live: dict[str, _Seen] = field(default_factory=dict)
+    _recent: dict[str, list[datetime]] = field(default_factory=dict)  # for the limits only
+
+    def report(
+        self, account: str, block: str | None, areas: Iterable[str], now: datetime
+    ) -> Refusal | None:
+        """Record the report, or refuse it (no change) when too soon or too many this hour."""
+        times = [t for t in self._recent.get(account, []) if now - t < _HOUR]
+        if times and now - times[-1] < REPORT_GAP:
+            return Refusal("too_soon", REPORT_GAP - (now - times[-1]))
+        if len(times) >= REPORTS_PER_HOUR:
+            return Refusal("too_many", _HOUR - (now - times[0]))
+        self._recent[account] = [*times, now]
+        self._live[account] = _Seen(block, tuple(areas), now)
+        return None
+
+    def place(self, account: str) -> tuple[str | None, tuple[str, ...]] | None:
+        live = self._live.get(account)
+        return None if live is None else (live.block, live.areas)
+
+    def undo(self, account: str) -> bool:
+        return self._live.pop(account, None) is not None
+
+    def forget(self, account: str) -> None:
+        self._live.pop(account, None)
+        self._recent.pop(account, None)
+
+    def clear(self) -> None:
+        self._live.clear()
+        self._recent.clear()
+
+    def expire(self, now: datetime) -> None:
+        for account in [a for a, seen in self._live.items() if now - seen.at >= REPORT_WINDOW]:
+            del self._live[account]
+        for account in [a for a, ts in self._recent.items() if now - ts[-1] >= _HOUR]:
+            del self._recent[account]
+
+    def reported(self, now: datetime) -> tuple[set[str], set[str]]:
+        """Blocks and areas with MIN_PEOPLE or more distinct live reporters; nothing else."""
+        self.expire(now)
+        blocks: Counter[str] = Counter()
+        areas: Counter[str] = Counter()
+        for seen in self._live.values():
+            if seen.block is not None:
+                blocks[seen.block] += 1
+            areas.update(set(seen.areas))
+        return (
+            {b for b, n in blocks.items() if n >= MIN_PEOPLE},
+            {a for a, n in areas.items() if n >= MIN_PEOPLE},
+        )
+
+    def __len__(self) -> int:
+        return len(self._live)
 
 
 def band(people: int) -> str | None:
