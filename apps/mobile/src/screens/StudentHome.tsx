@@ -165,6 +165,7 @@ export function StudentHome({
   const [mail, setMail] = useState<MailboxMessage[]>([]);
   const [chosen, setChosen] = useState<TimeWindow | null>(null);
   const [layer, setLayer] = useState<MapLayer>("activity");
+  const [focus, setFocus] = useState<{ id: string; at: number } | null>(null); // one warning on the map
   const [busy, setBusy] = useState<BusyNow | null>(null);
   const [busyLoad, setBusyLoad] = useState<LayerLoad>("loading");
   const kept = (load: LayerLoad): LayerLoad => (load === "ok" ? "ok" : "error"); // a failed refresh keeps the last list
@@ -562,14 +563,14 @@ export function StudentHome({
           </View>
         ) : (
           <View className="mt-3 h-80 overflow-hidden rounded-card">
-            <ActivityMap segments={segments} window={window} dark={dark} onSelect={setSelected} points={points} layer={layer} busy={busy} weather={weather} />
+            <ActivityMap segments={segments} window={window} dark={dark} onSelect={setSelected} points={points} layer={layer} busy={busy} weather={weather} focus={focus} />
           </View>
         )}
         {layer === "busy" && mapView !== "loading" && mapView !== "error" && <BusyLegend busy={busy} load={busyLoad} dark={dark} />}
         {canReport("student", layer, busy?.reports_enabled) && mapView !== "loading" && mapView !== "error" && (
           <CrowdReportButton token={token} connected={connected} dark={dark} />
         )}
-        {layer === "weather" && mapView !== "loading" && mapView !== "error" && <WeatherLegend lines={weather} load={weatherLoad} dark={dark} />}
+        {layer === "weather" && mapView !== "loading" && mapView !== "error" && <WeatherLegend lines={weather} load={weatherLoad} dark={dark} onFocus={(id) => setFocus({ id, at: Date.now() })} />}
         {layer === "activity" && (
           <View className="mt-2 flex-row self-start rounded-full bg-muted p-1 dark:bg-muted-dark">
             <Chip label="Late nights" active={window === "late_night"} onPress={() => setChosen("late_night")} />

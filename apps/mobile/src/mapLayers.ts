@@ -142,3 +142,13 @@ export const BACK_WORDS = "Map back on campus.";
 export function fitWords(count: number): string {
   return count === 1 ? "Map moved to show the weather warning." : `Map moved to show ${count} weather warnings.`;
 }
+
+/** The view for one warning chosen under the map: its rings only (null if it has ended). */
+export function focusRegion(lines: { thread_id: string; polygons: number[][][] }[], id: string, campus: Point): MapRegion | null {
+  const line = lines.find((l) => l.thread_id === id);
+  return line ? fitRegion(line.polygons, [], 1.3, campus) : null;
+}
+
+export function focusWords(title: string): string {
+  return `Map moved to show ${title}.`;
+}
