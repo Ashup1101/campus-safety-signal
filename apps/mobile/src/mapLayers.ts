@@ -44,3 +44,67 @@ export function weatherSummary(lines: { title: string; until: string }[], load: 
   if (lines.length === 0) return load === "ok" ? WEATHER_EMPTY : load === "loading" ? WEATHER_CHECKING : WEATHER_UNKNOWN;
   return lines.map((l) => `${l.title}, ${l.until.toLowerCase()}.`).join(" ");
 }
+
+/** A map view: its centre and how many degrees it spans (react-native-maps' Region). */
+export type MapRegion = { latitude: number; longitude: number; latitudeDelta: number; longitudeDelta: number };
+type Point = { latitude: number; longitude: number };
+
+const MIN_SPAN = 0.01; // about 1 km: a tiny warning still shows the streets around it
+const MAX_SPAN = 1; // about 110 km: past this the warning fills the screen and campus vanishes
+
+function bounds(rings: number[][][], points: Point[]) {
+  const lats = [...rings.flat().map(([lat]) => lat), ...points.map((p) => p.latitude)];
+  const lons = [...rings.flat().map(([, lon]) => lon), ...points.map((p) => p.longitude)];
+  if (lats.length === 0) return null;
+  return { south: Math.min(...lats), north: Math.max(...lats), west: Math.min(...lons), east: Math.max(...lons) };
+}
+
+const clamp = (x: number, lo: number, hi: number) => Math.min(Math.max(x, lo), hi);
+
+/** The view that holds every warning ring and dot (the student's own), with `padding` times the
+ *  room. A warning bigger than MAX_SPAN is shown around the part nearest campus, not its middle. */
+export function fitRegion(rings: number[][][], points: Point[], padding = 1.2, campus?: Point): MapRegion | null {
+  const b = bounds(rings, points);
+  if (!b) return null;
+  const latSpan = (b.north - b.south) * padding;
+  const lonSpan = (b.east - b.west) * padding;
+  let latitude = (b.north + b.south) / 2;
+  let longitude = (b.east + b.west) / 2;
+  if ((latSpan > MAX_SPAN || lonSpan > MAX_SPAN) && campus) {
+    latitude = clamp(campus.latitude, b.south, b.north);
+    longitude = clamp(campus.longitude, b.west, b.east);
+  }
+  return {
+    latitude,
+    longitude,
+    latitudeDelta: clamp(latSpan, MIN_SPAN, MAX_SPAN),
+    longitudeDelta: clamp(lonSpan, MIN_SPAN, MAX_SPAN),
+  };
+}
+
+function edges(view: MapRegion) {
+  return {
+    south: view.latitude - view.latitudeDelta / 2,
+    north: view.latitude + view.latitudeDelta / 2,
+    west: view.longitude - view.longitudeDelta / 2,
+    east: view.longitude + view.longitudeDelta / 2,
+  };
+}
+
+/** Whether any ring shows at least partly in this view. */
+export function inView(rings: number[][][], view: MapRegion): boolean {
+  const v = edges(view);
+  return rings.some((ring) => {
+    const r = bounds([ring], []);
+    return r !== null && r.south <= v.north && r.north >= v.south && r.west <= v.east && r.east >= v.west;
+  });
+}
+
+/** Whether every ring shows whole in this view (then fitting would only jolt the map). */
+export function allInView(rings: number[][][], view: MapRegion): boolean {
+  const v = edges(view);
+  return rings.every((ring) => {
+    const r = bounds([ring], []);
+    return r === null || (r.south >= v.south && r.north <= v.north && r.west >= v.west && r.east <= v.east);
+  });
+}
