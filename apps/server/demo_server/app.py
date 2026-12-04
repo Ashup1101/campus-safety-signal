@@ -494,13 +494,14 @@ def create_app(
 
     @app.get("/api/console/busy")
     def console_busy(_: Console) -> dict[str, Any]:
-        """The same list for the console, plus every configured place (level null under 5)."""
+        """The same list for the console, plus every configured place (level null under 5) and
+        whether the campus config lets the Crowded here switch turn on at all."""
         snapshot = busy_places.snapshot()
         levels = {a["id"]: a["level"] for a in snapshot["areas"]}
         places = [
             {"id": a.id, "name": a.name, "level": levels.get(a.id)} for a in busy_places.areas
         ]
-        return {**snapshot, "places": places}
+        return {**snapshot, "places": places, "reports_configured": campus_config.crowd_reports}
 
     @app.get("/api/console/errors")
     def console_errors(_: Console) -> dict[str, Any]:
