@@ -451,7 +451,7 @@ def create_app(
         return busy_places.snapshot()
 
     @app.post("/api/crowd-reports")
-    def crowd_report(body: Here, me: Me) -> dict[str, str]:
+    async def crowd_report(body: Here, me: Me) -> dict[str, str]:
         """Crowded here (v26): a student's one-tap report where they are. The point is placed on
         an area or block and dropped here; it is never stored, logged or sent back."""
         if me.role != "student":
@@ -462,11 +462,15 @@ def create_app(
         if isinstance(placed, busy.Refusal):
             raise HTTPException(429, refusal_words(placed))
         until = busy_places.now() + busy.REPORT_WINDOW
+        await hub.broadcast_busy()  # a place that just reached 5 shows at once, not in 3 minutes
         return {"place": placed, "until": until.isoformat(timespec="seconds")}
 
     @app.delete("/api/crowd-reports")
-    def crowd_undo(me: Me) -> dict[str, bool]:
-        return {"removed": busy_places.reports.undo(me.id)}
+    async def crowd_undo(me: Me) -> dict[str, bool]:
+        removed = busy_places.reports.undo(me.id)
+        if removed:
+            await hub.broadcast_busy()
+        return {"removed": removed}
 
     @app.get("/api/console/busy")
     def console_busy(_: Console) -> dict[str, Any]:
