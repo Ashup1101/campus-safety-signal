@@ -232,16 +232,40 @@ class BusyPlaces:
     names: Mapping[str, str] = field(default_factory=dict)  # block id -> "Kirkwood Ave, 400 block"
     now: Callable[[], datetime] = _utc_now
     tracker: PresenceTracker = field(default_factory=PresenceTracker)
+    reports: CrowdReports = field(default_factory=CrowdReports)
+    reports_enabled: bool = True  # the IUPD switch (v26); off hides every reported place
 
     def check_in(self, account: str, lat: float, lon: float) -> bool:
         block, areas = nearest_block(self.blocks, lat, lon), areas_at(self.areas, lat, lon)
         return self.tracker.check_in(account, block, areas, self.now())
 
+    def report(self, account: str, lat: float, lon: float) -> str | Refusal | None:
+        """A "Crowded here" report, placed like a check-in, then the point is dropped. Returns the
+        place's name (an area before a block), the Refusal, or None when no place is near."""
+        block, areas = nearest_block(self.blocks, lat, lon), areas_at(self.areas, lat, lon)
+        if block is None and not areas:
+            return None
+        refused = self.reports.report(account, block, areas, self.now())
+        if refused is not None:
+            return refused
+        if areas:
+            return next(a.name for a in self.areas if a.id == areas[0])
+        return self.names.get(str(block)) or "this street block"
+
     def snapshot(self) -> dict[str, Any]:
-        """The busy list as it may leave the server: places with a level word, busiest first.
-        Areas carry their shape so the map can draw them; nothing else (no counts, no people)."""
-        found = busy_now(self.tracker, self.now())
+        """The busy list as it may leave the server: places with a level word, busiest first, and
+        places 5 or more students reported crowded. Areas carry their shape so the map can draw
+        them; nothing else (no counts, no people, no times per person)."""
+        now = self.now()
+        found = busy_now(self.tracker, now)
         by_id = {a.id: a for a in self.areas}
+        nothing: tuple[set[str], set[str]] = (set(), set())
+        said_blocks, said_areas = self.reports.reported(now) if self.reports_enabled else nothing
+        reported = [
+            {"id": a, "name": by_id[a].name, "kind": "area", **shape(by_id[a])}
+            for a in sorted(said_areas)
+            if a in by_id
+        ] + [{"id": b, "name": self.names.get(b, ""), "kind": "block"} for b in sorted(said_blocks)]
         areas = [
             {"id": a, "name": by_id[a].name, "level": level, **shape(by_id[a])}
             for a, level in found.areas.items()
@@ -254,6 +278,8 @@ class BusyPlaces:
         return {
             "blocks": sorted(blocks, key=_busiest),
             "areas": sorted(areas, key=_busiest),
+            "reported": reported,
+            "reports_enabled": self.reports_enabled,
             "updated": found.updated.isoformat(timespec="seconds"),
         }
 

@@ -76,3 +76,56 @@ def test_undo_forget_and_clear() -> None:
     reports.clear()
     assert len(reports) == 0
     assert reports.report("student_2", "kirkwood_400", (), T0 + timedelta(seconds=1)) is None
+
+
+# Task 2: placing a report and the reported list in the busy snapshot.
+
+from campus_safety.busy import BusyPlaces  # noqa: E402
+from campus_safety.official.look import BusyArea  # noqa: E402
+
+BLOCKS = {"kirkwood_400": (((-86.5310, 39.16655), (-86.5280, 39.16655)),)}
+NAMES = {"kirkwood_400": "E Kirkwood Ave, 400 block"}
+STRIP = BusyArea(
+    "strip",
+    "Made-up strip",
+    polygon=((39.1660, -86.5320), (39.1672, -86.5320), (39.1672, -86.5270), (39.1660, -86.5270)),
+)
+
+
+def _places() -> BusyPlaces:
+    return BusyPlaces(BLOCKS, (STRIP,), NAMES, now=lambda: T0)
+
+
+def test_a_far_point_is_not_near_and_nothing_is_kept() -> None:
+    places = _places()
+    assert places.report("sam", 39.1800, -86.5000) is None
+    assert len(places.reports) == 0
+
+
+def test_an_area_is_named_before_its_block_and_a_block_alone_by_its_name() -> None:
+    places = _places()
+    assert places.report("sam", 39.16660, -86.5295) == "Made-up strip"
+    assert places.reports.place("sam") == ("kirkwood_400", ("strip",))
+    west = BusyPlaces(BLOCKS, (), NAMES, now=lambda: T0)
+    assert west.report("alex", 39.16660, -86.5295) == "E Kirkwood Ave, 400 block"
+    assert places.report("sam", 39.16660, -86.5295) == Refusal("too_soon", timedelta(minutes=2))
+
+
+def test_the_snapshot_lists_reported_places_only_at_five_with_no_people() -> None:
+    places = _places()
+    for i in range(4):
+        places.report(f"student_{i}", 39.16660, -86.5295)
+    snapshot = places.snapshot()
+    assert set(snapshot) == {"blocks", "areas", "reported", "reports_enabled", "updated"}
+    assert snapshot["reported"] == [] and snapshot["reports_enabled"] is True
+    places.report("student_4", 39.16660, -86.5295)
+    reported = places.snapshot()["reported"]
+    assert [(p["id"], p["kind"], p["name"]) for p in reported] == [
+        ("strip", "area", "Made-up strip"),
+        ("kirkwood_400", "block", "E Kirkwood Ave, 400 block"),
+    ]
+    assert "polygon" in reported[0] and set(reported[1]) == {"id", "name", "kind"}
+    assert "student_" not in repr(places.snapshot())
+    places.reports_enabled = False
+    assert places.snapshot()["reported"] == []
+    assert places.snapshot()["reports_enabled"] is False
