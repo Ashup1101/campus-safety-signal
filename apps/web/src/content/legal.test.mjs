@@ -44,3 +44,15 @@ test("the drafts describe Busy now and the weather layer (v25)", () => {
   assert.match(terms, /never names a business/);
   assert.match(terms, /Weather on the map/);
 });
+
+test("the drafts describe Crowded here reports (v26)", () => {
+  const privacy = JSON.stringify(PRIVACY);
+  const terms = JSON.stringify(TERMS);
+  assert.match(privacy, /Crowded here/);
+  assert.match(privacy, /used once to find the place/);
+  assert.match(privacy, /20 minutes/);
+  assert.match(privacy, /in memory/);
+  assert.match(terms, /5 or more students report it/);
+  assert.match(terms, /Campus police can switch Crowded here reports off/);
+  assert.match(DRAFT_BANNER, /needs legal review/);
+});
