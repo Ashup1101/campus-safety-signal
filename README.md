@@ -149,6 +149,18 @@ word for word; a thread closes only on the source's own all-clear word (`all_cle
 - **Red team.** `uv run redteam` includes attempts to locate one person (a lone phone, flooding,
   consent toggling, an area around one house). Known limit: several fake accounts at one spot can
   reveal a fifth person, so the pilot stays invite-only and this goes to legal review.
+- **Crowded here.** Under the Busy now map, students (never parents) have a "Crowded here?"
+  button. One tap, after a one-time explainer, sends the phone's point once; the server names
+  the place (an area first, else a street block within 60 m) and drops the point. Only the place
+  and the time stay in memory for 20 minutes, one live report per student, and Undo takes it
+  back. Limits: one report every 2 minutes, 6 an hour, answered in words.
+- **Same 5-person rule.** A place shows as "Students say crowded" (dotted ink line and a people
+  icon, never red) only once 5 or more students report it within 20 minutes; never who or how
+  many. Nothing is written to the database or logs; deleting an account forgets its report.
+- **IUPD switch.** The console's Busy now panel lists the reported places and can turn Crowded
+  here off (it asks first), which forgets every report at once and survives a restart.
+  `crowd_reports: false` in `configs/campus.yaml` keeps it off for a campus. For the demo:
+  `make demo-crowd AREA=kirkwood` (5 made-up test students, local only; `CLEAR=1` removes them).
 
 ## Weather warnings
 

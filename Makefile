@@ -1,5 +1,5 @@
 .PHONY: smoke-hosted app-env app-env-local web-static deploy-server deploy-secrets deploy-check hosted-off hosted-on server-bundle install lint format typecheck test audit check backup schedule unschedule db-migrate db-check auth-check \
-	infra-check infra-plan infra-apply lambda-package cloud-off cloud-on transform demo-seed demo-drill demo-all-clear demo-replay \
+	infra-check infra-plan infra-apply lambda-package cloud-off cloud-on transform demo-seed demo-drill demo-all-clear demo-replay demo-crowd \
 	demo-assets demo demo-rehearsal demo-stop demo-record demo-walk demo-walk-home apps-check
 
 # One KEY=value from .env, read without sourcing it (values are never executed).
@@ -139,6 +139,11 @@ demo-drill:
 
 demo-all-clear:
 	$(DEMO) all-clear
+
+# make demo-crowd AREA=imu: 5 made-up test students say a busy_areas place is crowded (local
+# demo only); make demo-crowd CLEAR=1 takes them back.
+demo-crowd:
+	$(DEMO) crowd --area '$(or $(AREA),kirkwood)' $(if $(CLEAR),--clear)
 
 # make demo-replay REPLAY=kirkwood_2026_11_01 (ids: data/manual/demo_incidents.yaml)
 demo-replay:
