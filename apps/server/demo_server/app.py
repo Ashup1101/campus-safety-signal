@@ -214,6 +214,7 @@ def create_app(
     calendar = events.Calendar.from_file(campus_config.timezone, campus_config.event_nights)
     hub = Hub(store, Clock(nights=calendar.nights, calendar=calendar), names)
     hub.institution = campus_config.institution or campus_config.short_name
+    hub.restore_threads({s.name: s.all_clear_words for s in campus_config.alert_sources})
     busy_places = busy.BusyPlaces(busy.street_lines(geojson), campus_config.busy_areas, names)
     hub.busy = busy_places
 

@@ -384,6 +384,28 @@ def test_mailbox_shows_only_the_signed_in_accounts_messages(tmp_path: Path) -> N
     assert client.get("/api/mailbox").status_code == 401
 
 
+def test_an_all_clear_after_a_restart_closes_the_drill_card(tmp_path: Path) -> None:
+    settings = Settings(
+        data_dir=tmp_path / "demo", warehouse=tmp_path / "none.duckdb", tiles=tmp_path / "t"
+    )
+
+    def run(action: str, count: int) -> list[dict[str, Any]]:
+        with TestClient(create_app(settings)) as client:  # a fresh server: memory starts empty
+            console = {"Authorization": f"Bearer {login(client, 'console')}"}
+            assert client.post("/api/drill", json={"action": action}, headers=console).is_success
+            for _ in range(100):
+                rows: list[dict[str, Any]] = client.get("/api/alerts", headers=console).json()
+                if len(rows) == count:
+                    return rows
+                time.sleep(0.02)
+        raise AssertionError(f"{action} never stored")
+
+    run("drill", 1)
+    cleared, drill = run("all_clear", 2)  # newest first
+    assert (drill["status"], cleared["status"]) == ("Severe", "Normal")
+    assert cleared["thread_id"] == drill["thread_id"]  # the app shows the card closed
+
+
 def test_the_server_starts_and_stops_with_the_scheduler_running(tmp_path: Path) -> None:
     settings = Settings(
         data_dir=tmp_path / "demo", warehouse=tmp_path / "none.duckdb", tiles=tmp_path / "t"

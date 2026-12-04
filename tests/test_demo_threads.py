@@ -171,3 +171,75 @@ def test_weather_warnings_thread_by_cap_references() -> None:
     assert later not in (tornado, flood)  # the referenced thread is closed: a new card
     still, _ = threads.assign(warning("ffw-2", refs=("ffw-1",)), T0 + timedelta(minutes=30))
     assert still == flood
+
+
+def row(thread: str, status: str, at: datetime, **extra: object) -> dict[str, object]:
+    found: dict[str, object] = {"thread_id": thread, "source": "drill", "kind": "drill"}
+    found |= {"status": status, "external_id": None, "test_only": 1, "received_at": at.isoformat()}
+    return found | extra
+
+
+def test_restore_reopens_only_threads_the_store_shows_open() -> None:
+    now = T0 + timedelta(hours=1)
+    threads = Threads()
+    live = threads.restore(
+        [
+            row("old", "Severe", T0 - timedelta(hours=6)),  # quiet for over six hours
+            row("done", "Severe", T0, source="feed", kind="web_page"),
+            row("done", "Normal", T0 + timedelta(minutes=5), source="feed", kind="web_page"),
+            row("run", "Severe", T0, source="replay", kind="replay", external_id="night:1#0"),
+            row("drill", "Severe", T0 + timedelta(minutes=10)),
+        ],
+        now,
+        {},
+    )
+    assert live == {"drill": True}
+    drill = alert(source="drill")
+    assert threads.assign(alert("Normal", source="drill"), now) == ("drill", True)
+    assert threads.assign(drill, now)[0] != "drill"  # closed: the next drill is a new card
+    assert threads.assign(alert(source="feed"), now)[0] != "done"
+    replay = alert(source="replay", external_id="night:1#0")
+    assert threads.assign(replay, now)[0] != "run"  # run numbers start again after a restart
+
+
+def test_restore_uses_each_sources_own_words_and_cap_references() -> None:
+    now = T0 + timedelta(minutes=30)
+    threads = Threads()
+    feed = {"source": "esu_cap", "kind": "cap_rss"}
+    fema = {"source": "fema_ipaws", "kind": "ipaws", "test_only": 0}
+    live = threads.restore(
+        [
+            row("cap", "Normal", T0, **feed),  # "Normal" is not this source's all-clear
+            row("tor", "Extreme", T0, external_id="tor-1", **fema),
+            row("tor", "Extreme", T0 + timedelta(minutes=5), external_id="svs-1", **fema),
+        ],
+        now,
+        {"esu_cap": ("Cancel",), "fema_ipaws": ("Cancel",)},
+    )
+    assert live == {"cap": True, "tor": False}
+    assert threads.assign(warning("svs-2", refs=("svs-1",)), now) == ("tor", False)
+    assert threads.assign(warning("can-1", "Cancel", refs=("svs-2",)), now) == ("tor", True)
+    assert threads.assign(cap("Cancel"), now) == ("cap", True)
+
+
+def test_an_all_clear_after_a_restart_closes_the_open_drill_card(tmp_path: Path) -> None:
+    store = Store(store_at(tmp_path))
+    for account in ACCOUNTS:
+        store.add_account(account)
+    drills = DrillSource()
+
+    async def publish_next(hub: Hub) -> dict[str, Any]:
+        return await hub.publish(await anext(drills.alerts()))
+
+    async def scenario() -> tuple[dict[str, Any], dict[str, Any], int]:
+        drills.drill()
+        opened = await publish_next(Hub(store, Clock(), {}))
+        restarted = Hub(store, Clock(), {})  # memory starts empty, the store does not
+        restored = restarted.restore_threads({})
+        drills.all_clear()
+        return opened, await publish_next(restarted), restored
+
+    opened, cleared, restored = asyncio.run(scenario())
+    assert restored == 1
+    assert cleared["thread_id"] == opened["thread_id"] and cleared["closed"] is True
+    assert Hub(store, Clock(), {}).restore_threads({}) == 0  # closed for good
