@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { LAYERS, WEATHER_CHECKING, WEATHER_EMPTY, WEATHER_UNKNOWN, allInView, fitRegion, inView, warningLines, weatherLabelPoint, weatherSummary } from "./mapLayers.ts";
+import { BACK_WORDS, LAYERS, WEATHER_CHECKING, awayFromCampus, fitWords, weatherFit, WEATHER_EMPTY, WEATHER_UNKNOWN, allInView, fitRegion, inView, warningLines, weatherLabelPoint, weatherSummary } from "./mapLayers.ts";
 import { campusTime } from "./shared/api.ts";
 
 const clock = (iso) => campusTime(iso, "America/Indiana/Indianapolis");
@@ -87,4 +87,25 @@ test("a weather label sits at the top middle of its ring, never in the middle on
   const top = weatherLabelPoint(square(39.0, -86.4, 0.2));
   assert.ok(Math.abs(top.latitude - 39.2) < 1e-9 && Math.abs(top.longitude + 86.3) < 1e-9);
   assert.equal(weatherLabelPoint([]), null);
+});
+
+test("Weather fits the warnings in force plus the dot, and stays put when none or all show", () => {
+  const home = { ...CAMPUS, latitudeDelta: 0.016, longitudeDelta: 0.016 };
+  const far = [{ thread_id: "a", polygons: [square(38.9, -86.3, 0.1)] }];
+  const target = weatherFit(far, home, [CAMPUS], CAMPUS);
+  assert.ok(target && allInView(far[0].polygons, target) && target.latitude + target.latitudeDelta / 2 >= CAMPUS.latitude);
+  assert.equal(weatherFit([], home, [CAMPUS], CAMPUS), null);
+  assert.equal(weatherFit([{ thread_id: "b", polygons: [] }], home, [], CAMPUS), null);
+  assert.equal(weatherFit([{ thread_id: "c", polygons: [square(39.165, -86.525, 0.002)] }], home, [], CAMPUS), null);
+});
+
+test("away from campus: the centre is off screen or the map is zoomed far out", () => {
+  const home = { ...CAMPUS, latitudeDelta: 0.016, longitudeDelta: 0.016 };
+  assert.equal(awayFromCampus(home, home), false);
+  assert.equal(awayFromCampus({ ...home, latitudeDelta: 0.004, longitudeDelta: 0.004 }, home), false);
+  assert.equal(awayFromCampus({ ...home, latitude: 39.0 }, home), true);
+  assert.equal(awayFromCampus({ ...home, latitudeDelta: 0.2, longitudeDelta: 0.2 }, home), true);
+  assert.equal(fitWords(1), "Map moved to show the weather warning.");
+  assert.equal(fitWords(2), "Map moved to show 2 weather warnings.");
+  assert.equal(BACK_WORDS, "Map back on campus.");
 });

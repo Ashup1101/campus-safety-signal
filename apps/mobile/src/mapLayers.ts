@@ -115,3 +115,30 @@ export function weatherLabelPoint(ring: number[][]): Point | null {
   const b = bounds([ring], []);
   return b && { latitude: b.north, longitude: (b.west + b.east) / 2 };
 }
+
+/** The view the Weather layer moves to: every warning in force plus the dots (the student's own,
+ *  or linked students sharing), or null when there is none or all already show whole. */
+export function weatherFit(
+  lines: { polygons: number[][][] }[],
+  view: MapRegion,
+  points: Point[],
+  campus: Point,
+): MapRegion | null {
+  const rings = lines.flatMap((l) => l.polygons).filter((ring) => ring.length > 0);
+  if (rings.length === 0 || allInView(rings, view)) return null;
+  return fitRegion(rings, points, 1.3, campus);
+}
+
+/** Whether the map has left the campus view: its centre is off screen, or it is zoomed far out. */
+export function awayFromCampus(view: MapRegion, home: MapRegion): boolean {
+  const v = edges(view);
+  const centreShows = home.latitude >= v.south && home.latitude <= v.north && home.longitude >= v.west && home.longitude <= v.east;
+  return !centreShows || view.latitudeDelta > home.latitudeDelta * 4;
+}
+
+export const BACK_WORDS = "Map back on campus.";
+
+/** What VoiceOver hears when the map moves to the warnings. */
+export function fitWords(count: number): string {
+  return count === 1 ? "Map moved to show the weather warning." : `Map moved to show ${count} weather warnings.`;
+}
