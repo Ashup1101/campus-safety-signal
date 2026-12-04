@@ -1,8 +1,10 @@
-import { Fragment } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
+import { LocateFixed } from "lucide-react-native";
+import { useReducedMotion } from "react-native-reanimated";
 import { useCampus } from "../client";
 import { placeName, region } from "../campus";
 import { thinLabels } from "../labels";
-import { Text, View } from "react-native";
+import { AccessibilityInfo, Text, View } from "react-native";
 import MapView, { Marker, Polyline } from "react-native-maps";
 import {
   levelFor,
@@ -15,7 +17,8 @@ import {
   type TimeWindow,
 } from "../shared/api";
 import tokens from "../shared/tokens.json";
-import { MAP_LABEL_ABOVE, type MapLayer } from "../mapLayers";
+import { BACK_WORDS, MAP_LABEL_ABOVE, awayFromCampus, fitWords, weatherFit, type MapLayer, type MapRegion } from "../mapLayers";
+import { Button } from "./ui/Button";
 import { BusyOverlay } from "./BusyLayer";
 import { WeatherOverlay } from "./WeatherLayer";
 import type { warningLines } from "../mapLayers";
@@ -62,14 +65,53 @@ export function ActivityMap({
   const campus = useCampus();
   const features = layer === "activity" ? (segments?.features ?? []) : [];
   const tone = dark ? "dark" : "light";
+  const home = region(campus, 0.016);
+  const mapRef = useRef<MapView>(null);
+  const view = useRef<MapRegion>(home);
+  const me = useRef<{ latitude: number; longitude: number } | null>(null); // this screen only, never sent
+  const [away, setAway] = useState(false);
+  const reduce = useReducedMotion();
+  const moveTo = (target: MapRegion, words: string) => {
+    mapRef.current?.animateToRegion(target, reduce ? 0 : 450); // Reduce Motion jumps
+    AccessibilityInfo.announceForAccessibility(words);
+  };
+  // Weather: fit every warning in force (and the dots) when the layer opens or a warning starts or
+  // ends; leaving Weather goes back to campus. Activity and Busy now never move the map themselves.
+  const warningKey = weather.map((w) => w.thread_id).join(",");
+  const lastLayer = useRef(layer);
+  useEffect(() => {
+    const was = lastLayer.current;
+    lastLayer.current = layer;
+    if (layer === "weather") {
+      const dots = [
+        ...(me.current ? [me.current] : []),
+        ...students.filter((s) => s.sharing === "on" && s.location).map((s) => ({ latitude: s.location!.lat, longitude: s.location!.lon })),
+      ];
+      const target = weatherFit(weather, view.current, dots, home);
+      if (target) moveTo(target, fitWords(weather.length));
+    } else if (was === "weather" && awayFromCampus(view.current, home)) {
+      moveTo(home, BACK_WORDS);
+    }
+    // Only a layer change or a warning starting or ending moves the map, never a re-render.
+  }, [layer, warningKey]);
   return (
+    <View style={{ flex: 1 }}>
     <MapView
+      ref={mapRef}
       style={{ flex: 1 }}
       key={campus.id} // a campus answering after the first paint re-centers the map once
-      initialRegion={region(campus, 0.016)}
+      initialRegion={home}
       showsUserLocation
       showsPointsOfInterests={false}
       userInterfaceStyle={tone}
+      onUserLocationChange={(e) => {
+        const c = e.nativeEvent.coordinate;
+        me.current = c ? { latitude: c.latitude, longitude: c.longitude } : null;
+      }}
+      onRegionChangeComplete={(next) => {
+        view.current = next;
+        setAway(awayFromCampus(next, home));
+      }}
     >
       {features.map((feature) => {
         const { level } = levelFor(feature, window);
@@ -143,5 +185,17 @@ export function ActivityMap({
           </Marker>
         ))}
     </MapView>
+    {away && (
+      <View className="absolute right-2 top-2">
+        <Button
+          title="Back to campus"
+          variant="secondary"
+          size="sm"
+          icon={<LocateFixed size={16} color={dark ? "#f4ede4" : "#1c1416"} />}
+          onPress={() => moveTo(home, BACK_WORDS)}
+        />
+      </View>
+    )}
+    </View>
   );
 }
