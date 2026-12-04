@@ -1,7 +1,7 @@
 // Busy now (v25): the app side of the anonymous, opt-in busy count. Pure helpers, tested in
 // busyNow.test.mjs. The phone's point goes out once per check-in and is never kept anywhere.
 
-import type { MapLayer } from "./mapLayers";
+import type { LayerLoad, MapLayer } from "./mapLayers";
 import type { BusyArea, BusyLevel, BusyNow, SegmentFeature } from "./shared/api";
 
 /** Ask once: a student who opens the Busy now layer and has never answered. Parents never share,
@@ -29,21 +29,33 @@ export function busyBlocks(features: SegmentFeature[], busy: BusyNow | null): { 
   });
 }
 
-/** Where an area's label sits: a circle's center, or the middle of a polygon's points. */
+const M_PER_DEGREE_LAT = 111_320;
+
+/** Where an area's label sits: the top middle of the shape, drawn just above it (MAP_LABEL_ABOVE),
+ *  so the name never covers the area, the busy blocks inside it or the student's own dot. */
 export function areaLabelPoint(area: BusyArea): { latitude: number; longitude: number } | null {
-  if (area.circle) return { latitude: area.circle.lat, longitude: area.circle.lon };
+  if (area.circle) {
+    const { lat, lon, radius_m } = area.circle;
+    return { latitude: lat + radius_m / M_PER_DEGREE_LAT, longitude: lon };
+  }
   const points = area.polygon ?? [];
   if (points.length === 0) return null;
-  const sum = points.reduce(([a, b], [lat, lon]) => [a + lat, b + lon], [0, 0]);
-  return { latitude: sum[0] / points.length, longitude: sum[1] / points.length };
+  const lons = points.map(([, lon]) => lon);
+  return {
+    latitude: Math.max(...points.map(([lat]) => lat)),
+    longitude: (Math.min(...lons) + Math.max(...lons)) / 2,
+  };
 }
 
 export const BUSY_EMPTY = "No place has 5 or more students sharing right now.";
+export const BUSY_CHECKING = "Checking which places are busy…";
+export const BUSY_UNKNOWN = "Couldn't check which places are busy right now.";
 
-/** What VoiceOver and the legend say: the busiest places by name, or the honest empty line. */
-export function busySummary(busy: BusyNow | null): string {
+/** What VoiceOver and the legend say: the busiest places by name, or the honest empty line (only
+ *  once the list has come back; before that, or if it never did, it says so). */
+export function busySummary(busy: BusyNow | null, load: LayerLoad = "ok"): string {
   const places = [...(busy?.areas ?? []), ...(busy?.blocks ?? [])];
-  if (places.length === 0) return BUSY_EMPTY;
+  if (places.length === 0) return load === "ok" ? BUSY_EMPTY : load === "loading" ? BUSY_CHECKING : BUSY_UNKNOWN;
   const named = (level: BusyLevel) => places.filter((p) => p.level === level && p.name).map((p) => p.name);
   const very = named("very_busy");
   const busyOnes = named("busy");

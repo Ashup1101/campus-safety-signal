@@ -2,7 +2,7 @@ import { Fragment } from "react";
 import { Text, View } from "react-native";
 import { Marker, Polygon } from "react-native-maps";
 import tokens from "../shared/tokens.json";
-import { weatherSummary, type warningLines } from "../mapLayers";
+import { weatherSummary, type LayerLoad, type warningLines } from "../mapLayers";
 
 type Line = ReturnType<typeof warningLines>[number];
 
@@ -47,8 +47,8 @@ export function WeatherOverlay({ lines, dark }: { lines: Line[]; dark: boolean }
 }
 
 /** Under the map: each warning with a stripe, "Live" (or the drill word), its name and end time. */
-export function WeatherLegend({ lines, dark }: { lines: Line[]; dark: boolean }) {
-  const summary = weatherSummary(lines);
+export function WeatherLegend({ lines, load, dark }: { lines: Line[]; load: LayerLoad; dark: boolean }) {
+  const summary = weatherSummary(lines, load);
   return (
     <View className="mt-2" accessible accessibilityLabel={`Weather. ${summary}`} accessibilityLiveRegion="polite">
       {lines.length === 0 ? (

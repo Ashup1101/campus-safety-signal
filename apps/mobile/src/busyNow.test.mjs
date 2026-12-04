@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { BUSY_EMPTY, CHECK_IN_EVERY_MS, areaLabelPoint, askBusyConsent, busyBlocks, busySummary, checkInDue } from "./busyNow.ts";
+import { BUSY_CHECKING, BUSY_EMPTY, BUSY_UNKNOWN, CHECK_IN_EVERY_MS, areaLabelPoint, askBusyConsent, busyBlocks, busySummary, checkInDue } from "./busyNow.ts";
 
 test("only a student opening Busy now who was never asked is asked", () => {
   assert.equal(askBusyConsent("student", "not_asked", "busy"), true);
@@ -40,10 +40,11 @@ test("only busy blocks on this map are drawn, with their level", () => {
   assert.deepEqual(busyBlocks([feature("kirkwood_400", "a")], null), []);
 });
 
-test("area labels sit at a circle's center or a polygon's middle", () => {
-  assert.deepEqual(areaLabelPoint(BUSY.areas[0]), { latitude: 39.18, longitude: -86.525 });
-  const middle = areaLabelPoint(BUSY.areas[1]);
-  assert.ok(Math.abs(middle.latitude - 39.1665) < 1e-9 && Math.abs(middle.longitude + 86.5295) < 1e-9);
+test("area labels sit at the top middle of the shape, never on top of it", () => {
+  const top = areaLabelPoint(BUSY.areas[0]); // 300 m north of the circle's center
+  assert.ok(Math.abs(top.latitude - (39.18 + 300 / 111_320)) < 1e-9 && top.longitude === -86.525);
+  const edge = areaLabelPoint(BUSY.areas[1]);
+  assert.ok(Math.abs(edge.latitude - 39.167) < 1e-9 && Math.abs(edge.longitude + 86.5295) < 1e-9);
   assert.equal(areaLabelPoint({ id: "x", name: "x", level: "busy" }), null);
 });
 
@@ -55,4 +56,11 @@ test("the summary names the busiest places first, in words, or says plainly that
   assert.equal(busySummary(null), BUSY_EMPTY);
   assert.equal(busySummary({ blocks: [], areas: [], updated: "" }), BUSY_EMPTY);
   assert.doesNotMatch(busySummary(BUSY) + BUSY_EMPTY, /\b(safe|unsafe|risk|danger|\d+ (people|students))/i);
+});
+
+test("Busy now says no place is busy only after the list came back", () => {
+  assert.equal(busySummary(null, "loading"), BUSY_CHECKING);
+  assert.equal(busySummary(null, "error"), BUSY_UNKNOWN);
+  assert.equal(busySummary({ blocks: [], areas: [], updated: "" }, "ok"), BUSY_EMPTY);
+  assert.match(busySummary(BUSY, "error"), /^Very busy: Made-up strip/);
 });

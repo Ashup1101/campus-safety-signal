@@ -15,7 +15,7 @@ import {
   type TimeWindow,
 } from "../shared/api";
 import tokens from "../shared/tokens.json";
-import type { MapLayer } from "../mapLayers";
+import { MAP_LABEL_ABOVE, type MapLayer } from "../mapLayers";
 import { BusyOverlay } from "./BusyLayer";
 import { WeatherOverlay } from "./WeatherLayer";
 import type { warningLines } from "../mapLayers";
@@ -132,7 +132,7 @@ export function ActivityMap({
           <Marker
             key={`${feature.id}-label`}
             coordinate={{ latitude, longitude }}
-            anchor={{ x: 0.5, y: 1.2 }}
+            {...MAP_LABEL_ABOVE}
             zIndex={10} // above incident dots (iOS orders markers by zIndex, not by drawing order)
             tracksViewChanges={false}
             onPress={() => onSelect(feature)}

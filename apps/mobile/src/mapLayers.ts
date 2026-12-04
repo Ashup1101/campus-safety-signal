@@ -8,8 +8,17 @@ export const LAYERS: { id: MapLayer; label: string; hint: string }[] = [
   { id: "weather", label: "Weather", hint: "Weather warnings in force for this area" },
 ];
 
+/** Marker props that put a label just above its point. Apple Maps ignores `anchor` (Google and
+ *  Android only) and centers the view on the point, so iPhone needs `centerOffset` (points). */
+export const MAP_LABEL_ABOVE = { anchor: { x: 0.5, y: 1.2 }, centerOffset: { x: 0, y: -14 } } as const;
+
+/** Whether a layer's list came back: until it does, its empty line would be a guess, and for
+ *  weather a false all-clear. A failed refresh keeps the last list it had ("ok"). */
+export type LayerLoad = "loading" | "ok" | "error";
 
 export const WEATHER_EMPTY = "No weather warnings for this area right now.";
+export const WEATHER_CHECKING = "Checking for weather warnings…";
+export const WEATHER_UNKNOWN = "Couldn't check for weather warnings right now, so this is not an all-clear.";
 
 /** Each warning still in force, as the words the Weather layer shows: event name and end time
  *  (clock: campus time, shared/api campusTime); drills and replays say so. Ended ones are dropped
@@ -31,7 +40,7 @@ export function warningLines(
 }
 
 /** What VoiceOver says for the Weather layer. */
-export function weatherSummary(lines: { title: string; until: string }[]): string {
-  if (lines.length === 0) return WEATHER_EMPTY;
+export function weatherSummary(lines: { title: string; until: string }[], load: LayerLoad = "ok"): string {
+  if (lines.length === 0) return load === "ok" ? WEATHER_EMPTY : load === "loading" ? WEATHER_CHECKING : WEATHER_UNKNOWN;
   return lines.map((l) => `${l.title}, ${l.until.toLowerCase()}.`).join(" ");
 }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { LAYERS, WEATHER_EMPTY, warningLines, weatherSummary } from "./mapLayers.ts";
+import { LAYERS, WEATHER_CHECKING, WEATHER_EMPTY, WEATHER_UNKNOWN, warningLines, weatherSummary } from "./mapLayers.ts";
 import { campusTime } from "./shared/api.ts";
 
 const clock = (iso) => campusTime(iso, "America/Indiana/Indianapolis");
@@ -33,4 +33,13 @@ test("weather summary: every warning in words, or the plain empty line", () => {
   const lines = warningLines(WARNINGS, clock, NOW);
   assert.equal(weatherSummary(lines), "Tornado Warning, until 6:45 pm. Severe Thunderstorm Warning (drill), until 7:30 pm.");
   assert.equal(weatherSummary([]), WEATHER_EMPTY);
+});
+
+test("the Weather layer says no warnings only after it checked; a failed check is never an all-clear", () => {
+  assert.equal(weatherSummary([], "loading"), WEATHER_CHECKING);
+  assert.equal(weatherSummary([], "error"), WEATHER_UNKNOWN);
+  assert.match(WEATHER_UNKNOWN, /not an all-clear/);
+  assert.doesNotMatch(WEATHER_CHECKING + WEATHER_UNKNOWN, /^No weather warnings/);
+  const kept = [{ title: "Tornado Warning", until: "Until 6:45 pm" }]; // a failed refresh keeps the last list
+  assert.equal(weatherSummary(kept, "error"), "Tornado Warning, until 6:45 pm.");
 });

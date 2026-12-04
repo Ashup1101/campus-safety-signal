@@ -10,7 +10,7 @@ import { LayerSwitch } from "../components/LayerSwitch";
 import { BusyLegend } from "../components/BusyLayer";
 import { WeatherLegend } from "../components/WeatherLayer";
 import { warningLines } from "../mapLayers";
-import type { MapLayer } from "../mapLayers";
+import type { LayerLoad, MapLayer } from "../mapLayers";
 import { AlertPopup, shownAlerts } from "../components/AlertPopup";
 import { popupFor } from "../popup";
 import { prefsFrom } from "../notificationChoices";
@@ -161,13 +161,24 @@ export function StudentHome({
   const [chosen, setChosen] = useState<TimeWindow | null>(null);
   const [layer, setLayer] = useState<MapLayer>("activity");
   const [busy, setBusy] = useState<BusyNow | null>(null);
+  const [busyLoad, setBusyLoad] = useState<LayerLoad>("loading");
+  const kept = (load: LayerLoad): LayerLoad => (load === "ok" ? "ok" : "error"); // a failed refresh keeps the last list
   useEffect(() => {
-    if (layer === "busy") api<BusyNow>("/api/busy", token).then(setBusy, () => {});
+    if (layer === "busy")
+      api<BusyNow>("/api/busy", token).then(
+        (b) => (setBusy(b), setBusyLoad("ok")),
+        () => setBusyLoad(kept),
+      );
   }, [layer, token]);
   // Weather: warnings in force with their areas, refreshed when an alert arrives.
   const [warnings, setWarnings] = useState<OpenWarning[]>([]);
+  const [weatherLoad, setWeatherLoad] = useState<LayerLoad>("loading");
   useEffect(() => {
-    if (layer === "weather") api<{ warnings: OpenWarning[] }>("/api/weather/open", token).then((r) => setWarnings(r.warnings), () => {});
+    if (layer === "weather")
+      api<{ warnings: OpenWarning[] }>("/api/weather/open", token).then(
+        (r) => (setWarnings(r.warnings), setWeatherLoad("ok")),
+        () => setWeatherLoad(kept),
+      );
   }, [layer, token, alerts.length]);
   const [notesVersion, setNotesVersion] = useState<Record<string, number>>({});
   const [commentsVersion, setCommentsVersion] = useState<Record<string, number>>({});
@@ -231,6 +242,7 @@ export function StudentHome({
     switch (message.type) {
       case "busy":
         setBusy({ blocks: message.blocks, areas: message.areas, updated: message.updated });
+        setBusyLoad("ok");
         break;
       case "hello": {
         setViewers(message.viewers ?? []);
@@ -548,8 +560,8 @@ export function StudentHome({
             <ActivityMap segments={segments} window={window} dark={dark} onSelect={setSelected} points={points} layer={layer} busy={busy} weather={weather} />
           </View>
         )}
-        {layer === "busy" && mapView !== "loading" && mapView !== "error" && <BusyLegend busy={busy} dark={dark} />}
-        {layer === "weather" && mapView !== "loading" && mapView !== "error" && <WeatherLegend lines={weather} dark={dark} />}
+        {layer === "busy" && mapView !== "loading" && mapView !== "error" && <BusyLegend busy={busy} load={busyLoad} dark={dark} />}
+        {layer === "weather" && mapView !== "loading" && mapView !== "error" && <WeatherLegend lines={weather} load={weatherLoad} dark={dark} />}
         {layer === "activity" && (
           <View className="mt-2 flex-row self-start rounded-full bg-muted p-1 dark:bg-muted-dark">
             <Chip label="Late nights" active={window === "late_night"} onPress={() => setChosen("late_night")} />
