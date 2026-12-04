@@ -7,9 +7,11 @@ import { WORKER_URL, baseStyle } from "@/components/activity-map";
 import { mapCenter } from "@/lib/campus";
 import { api, color, tokens, useCampus } from "@/lib/client";
 import {
+  WEATHER_REFRESH_MS,
   warningBounds,
   warningRow,
   weatherHeadline,
+  weatherStale,
   type ConsoleWarning,
   type WeatherLoad,
 } from "@/lib/console";
@@ -46,18 +48,28 @@ export function ConsoleWeather({ token, dark }: { token: string; dark: boolean }
   const [ready, setReady] = useState(false);
   const [warnings, setWarnings] = useState<ConsoleWarning[] | null>(null);
   const [load, setLoad] = useState<WeatherLoad>("loading");
+  const [lastOk, setLastOk] = useState<number | null>(null);
 
+  // Every minute, and again when the tab comes back into view; a failed check keeps the last list.
   useEffect(() => {
     let live = true;
-    api<{ warnings: ConsoleWarning[] }>("/api/console/weather", token)
-      .then((body) => {
-        if (!live) return;
-        setWarnings(body.warnings);
-        setLoad("ok");
-      })
-      .catch(() => live && setLoad("error"));
+    const check = () =>
+      api<{ warnings: ConsoleWarning[] }>("/api/console/weather", token)
+        .then((body) => {
+          if (!live) return;
+          setWarnings(body.warnings);
+          setLoad("ok");
+          setLastOk(Date.now());
+        })
+        .catch(() => live && setLoad("error"));
+    check();
+    const timer = window.setInterval(check, WEATHER_REFRESH_MS);
+    const onShow = () => document.visibilityState === "visible" && check();
+    document.addEventListener("visibilitychange", onShow);
     return () => {
       live = false;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onShow);
     };
   }, [token]);
 
@@ -147,6 +159,9 @@ export function ConsoleWeather({ token, dark }: { token: string; dark: boolean }
     <div className="space-y-3">
       <p role="status" className="text-body">
         {weatherHeadline(warnings, load)}
+        {weatherStale(load, lastOk, clock) && (
+          <span className="block text-caption text-muted-foreground">{weatherStale(load, lastOk, clock)}</span>
+        )}
       </p>
       <div
         ref={container}
