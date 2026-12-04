@@ -8,6 +8,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { ActivityMap } from "../components/ActivityMap";
 import { LayerSwitch } from "../components/LayerSwitch";
 import { BusyLegend } from "../components/BusyLayer";
+import { CrowdReportButton } from "../components/CrowdReportButton";
+import { canReport } from "../crowdReport";
 import { WeatherLegend } from "../components/WeatherLayer";
 import { warningLines } from "../mapLayers";
 import type { LayerLoad, MapLayer } from "../mapLayers";
@@ -561,6 +563,9 @@ export function StudentHome({
           </View>
         )}
         {layer === "busy" && mapView !== "loading" && mapView !== "error" && <BusyLegend busy={busy} load={busyLoad} dark={dark} />}
+        {canReport("student", layer, busy?.reports_enabled) && mapView !== "loading" && mapView !== "error" && (
+          <CrowdReportButton token={token} connected={connected} dark={dark} />
+        )}
         {layer === "weather" && mapView !== "loading" && mapView !== "error" && <WeatherLegend lines={weather} load={weatherLoad} dark={dark} />}
         {layer === "activity" && (
           <View className="mt-2 flex-row self-start rounded-full bg-muted p-1 dark:bg-muted-dark">
