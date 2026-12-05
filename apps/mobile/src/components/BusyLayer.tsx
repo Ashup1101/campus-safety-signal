@@ -4,7 +4,7 @@ import { Text, View } from "react-native";
 import { Circle, Marker, Polygon, Polyline } from "react-native-maps";
 import { BUSY_RULE, BUSY_WORDS, type BusyLevel, type BusyNow, type SegmentFeature } from "../shared/api";
 import tokens from "../shared/tokens.json";
-import { CROWDED_WORDS, areaLabelPoint, busyBlocks, busySummary, reportedAreasOnly, reportedBlocks, reportedLabel } from "../busyNow";
+import { CROWDED_WORDS, areaLabelPoint, busyBlocks, busySummary, labelCap, reportedAreasOnly, reportedBlocks, reportedLabel } from "../busyNow";
 import { MAP_LABEL_ABOVE, type LayerLoad } from "../mapLayers";
 
 // Busy now: a calm people colour (never the alert red or the activity oranges). Busy is dashed,
@@ -39,6 +39,7 @@ export function BusyOverlay({ features, busy, dark }: { features: SegmentFeature
   const dash = (level: BusyLevel) => (level === "busy" ? DASH : undefined);
   const ink = dark ? CREAM : INK;
   const said = new Set((busy?.reported ?? []).map((p) => p.id));
+  const labelled = labelCap(busy); // at most 6 names on the map; the summary names every place
   return (
     <>
       {reportedBlocks(features, busy).map((feature) =>
@@ -50,7 +51,7 @@ export function BusyOverlay({ features, busy, dark }: { features: SegmentFeature
         )),
       )}
       {reportedAreasOnly(busy).map((place) => {
-        const label = areaLabelPoint(place);
+        const label = labelled.has(place.id) ? areaLabelPoint(place) : null;
         return (
           <Fragment key={`said-area-${place.id}`}>
             {place.circle ? (
@@ -95,7 +96,7 @@ export function BusyOverlay({ features, busy, dark }: { features: SegmentFeature
       )}
       {(busy?.areas ?? []).map((area) => {
         const color = tokens.busy[area.level][tone];
-        const label = areaLabelPoint(area);
+        const label = labelled.has(area.id) ? areaLabelPoint(area) : null;
         return (
           <Fragment key={`area-${area.id}`}>
             {area.circle ? (

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { BUSY_CHECKING, BUSY_EMPTY, BUSY_UNKNOWN, CHECK_IN_EVERY_MS, areaLabelPoint, askBusyConsent, busyBlocks, busySummary, checkInDue, reportedAreasOnly, reportedBlocks, reportedLabel } from "./busyNow.ts";
+import { BUSY_CHECKING, BUSY_EMPTY, BUSY_UNKNOWN, CHECK_IN_EVERY_MS, areaLabelPoint, askBusyConsent, busyBlocks, busySummary, checkInDue, labelCap, MAX_MAP_LABELS, reportedAreasOnly, reportedBlocks, reportedLabel } from "./busyNow.ts";
 
 test("only a student opening Busy now who was never asked is asked", () => {
   assert.equal(askBusyConsent("student", "not_asked", "busy"), true);
@@ -95,4 +95,45 @@ test("reported blocks on this map are found, and a busy area is never drawn twic
   assert.deepEqual(reportedBlocks([feature("kirkwood_400", "a"), feature("third_100", "b")], busy).map((f) => f.id), ["third_100"]);
   assert.deepEqual(reportedAreasOnly(busy).map((p) => p.id), ["quad"]);
   assert.deepEqual(reportedBlocks([feature("third_100", "b")], BUSY), []);
+});
+
+const area = (id, level) => ({ id, name: id, level, circle: { lat: 39.17, lon: -86.52, radius_m: 100 } });
+const said = (id) => ({ id, name: id, kind: "area", circle: { lat: 39.17, lon: -86.52, radius_m: 100 } });
+
+test("at most 6 area labels: Very busy first, then Busy, then crowded-only places", () => {
+  const busy = {
+    blocks: [],
+    areas: [area("b1", "busy"), area("v1", "very_busy"), area("b2", "busy"), area("b3", "busy"), area("v2", "very_busy"), area("b4", "busy"), area("b5", "busy")],
+    reported: [said("r1"), said("r2"), said("r3")],
+    updated: "2026-12-05T04:00:00Z",
+  };
+  assert.equal(MAX_MAP_LABELS, 6);
+  assert.deepEqual([...labelCap(busy)], ["v1", "v2", "b1", "b2", "b3", "b4"]);
+});
+
+test("crowded-only places fill the labels left after the busy ones; a busy and reported place counts once", () => {
+  const busy = {
+    blocks: [],
+    areas: [area("v1", "very_busy"), area("b1", "busy")],
+    reported: [said("b1"), said("r1"), said("r2"), said("r3"), said("r4"), said("r5")],
+    updated: "2026-12-05T04:00:00Z",
+  };
+  assert.deepEqual([...labelCap(busy)], ["v1", "b1", "r1", "r2", "r3", "r4"]);
+});
+
+test("the cap hides labels only: every place is still named in the summary", () => {
+  const busy = {
+    blocks: [],
+    areas: [1, 2, 3, 4, 5, 6, 7].map((i) => area(`busy${i}`, "busy")),
+    reported: [said("crowd1")],
+    updated: "2026-12-05T04:00:00Z",
+  };
+  assert.equal(labelCap(busy).size, 6);
+  const summary = busySummary(busy);
+  for (const name of ["busy1", "busy7", "crowd1"]) assert.ok(summary.includes(name), name);
+  assert.deepEqual(reportedAreasOnly(busy).map((p) => p.id), ["crowd1"]);
+});
+
+test("no busy list means no labels", () => {
+  assert.equal(labelCap(null).size, 0);
 });
