@@ -99,6 +99,35 @@ test("Weather fits the warnings in force plus the dot, and stays put when none o
   assert.equal(weatherFit([{ thread_id: "c", polygons: [square(39.165, -86.525, 0.002)] }], home, [], CAMPUS), null);
 });
 
+// The top of the map holds the warning's label and "Back to campus" (about 60 of its 280 pt), so a
+// Weather fit keeps the top quarter of the view clear above the highest ring.
+const OFF_CAMPUS = [[39.1, -86.44], [39.09, -86.36], [39.03, -86.37], [39.04, -86.46], [39.1, -86.44]]; // the made-up replay
+const roomAbove = (rings, view) => (view.latitude + view.latitudeDelta / 2 - Math.max(...rings.flat().map(([lat]) => lat))) / view.latitudeDelta;
+
+test("the Weather fit and one focused warning leave the top quarter for the label and Back to campus", () => {
+  const home = { ...CAMPUS, latitudeDelta: 0.016, longitudeDelta: 0.016 };
+  const offCampus = OFF_CAMPUS;
+  const lines = [{ thread_id: "a", title: "Tornado Warning", polygons: [offCampus] }];
+  const fit = weatherFit(lines, home, [], CAMPUS);
+  assert.ok(roomAbove([offCampus], fit) >= 0.25, `fit leaves ${roomAbove([offCampus], fit)}`);
+  assert.ok(allInView([offCampus], fit));
+  const one = focusRegion(lines, "a", CAMPUS);
+  assert.ok(roomAbove([offCampus], one) >= 0.25, `focus leaves ${roomAbove([offCampus], one)}`);
+  assert.ok(allInView([offCampus], one));
+  const plain = fitRegion([offCampus], [], 1.3, CAMPUS); // other fits keep the ring centred
+  assert.ok(Math.abs(roomAbove([offCampus], plain) - 0.5 + 0.5 / 1.3) < 1e-9);
+});
+
+test("a dot too far from the warnings to fit with them is left out, so the warning never shrinks to a speck", () => {
+  const home = { ...CAMPUS, latitudeDelta: 0.016, longitudeDelta: 0.016 };
+  const lines = [{ thread_id: "a", polygons: [OFF_CAMPUS] }];
+  const farPhone = { latitude: 37.33, longitude: -122.01 }; // a phone far from campus
+  assert.deepEqual(weatherFit(lines, home, [farPhone], CAMPUS), weatherFit(lines, home, [], CAMPUS));
+  assert.deepEqual(weatherFit(lines, home, [farPhone, CAMPUS], CAMPUS), weatherFit(lines, home, [CAMPUS], CAMPUS));
+  const withCampus = weatherFit(lines, home, [CAMPUS], CAMPUS); // a dot on campus still shows
+  assert.ok(withCampus.latitude + withCampus.latitudeDelta / 2 >= CAMPUS.latitude);
+});
+
 test("away from campus: the centre is off screen or the map is zoomed far out", () => {
   const home = { ...CAMPUS, latitudeDelta: 0.016, longitudeDelta: 0.016 };
   assert.equal(awayFromCampus(home, home), false);

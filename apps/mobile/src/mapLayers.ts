@@ -62,13 +62,15 @@ function bounds(rings: number[][][], points: Point[]) {
 const clamp = (x: number, lo: number, hi: number) => Math.min(Math.max(x, lo), hi);
 
 /** The view that holds every warning ring and dot (the student's own), with `padding` times the
- *  room. A warning bigger than MAX_SPAN is shown around the part nearest campus, not its middle. */
-export function fitRegion(rings: number[][][], points: Point[], padding = 1.2, campus?: Point): MapRegion | null {
+ *  room, plus `headroom` times their height above them. A warning bigger than MAX_SPAN is shown
+ *  around the part nearest campus, not its middle. */
+export function fitRegion(rings: number[][][], points: Point[], padding = 1.2, campus?: Point, headroom = 0): MapRegion | null {
   const b = bounds(rings, points);
   if (!b) return null;
-  const latSpan = (b.north - b.south) * padding;
+  const north = b.north + (b.north - b.south) * headroom;
+  const latSpan = (north - b.south) * padding;
   const lonSpan = (b.east - b.west) * padding;
-  let latitude = (b.north + b.south) / 2;
+  let latitude = (north + b.south) / 2;
   let longitude = (b.east + b.west) / 2;
   if ((latSpan > MAX_SPAN || lonSpan > MAX_SPAN) && campus) {
     latitude = clamp(campus.latitude, b.south, b.north);
@@ -116,6 +118,10 @@ export function weatherLabelPoint(ring: number[][]): Point | null {
   return b && { latitude: b.north, longitude: (b.west + b.east) / 2 };
 }
 
+// Room above the warnings, as a share of their height: their labels and "Back to campus" share the
+// top of the map, so the labels sit below the button instead of under it.
+const LABEL_ROOM = 0.3;
+
 /** The view the Weather layer moves to: every warning in force plus the dots (the student's own,
  *  or linked students sharing), or null when there is none or all already show whole. */
 export function weatherFit(
@@ -126,7 +132,13 @@ export function weatherFit(
 ): MapRegion | null {
   const rings = lines.flatMap((l) => l.polygons).filter((ring) => ring.length > 0);
   if (rings.length === 0 || allInView(rings, view)) return null;
-  return fitRegion(rings, points, 1.3, campus);
+  // A dot too far away to share one view with the warnings (a phone far from campus) is left out:
+  // fitting it too would zoom out to MAX_SPAN and shrink the warning to a speck.
+  const near = points.filter((p) => {
+    const both = bounds(rings, [p])!;
+    return (both.north - both.south) * 1.3 <= MAX_SPAN && (both.east - both.west) * 1.3 <= MAX_SPAN;
+  });
+  return fitRegion(rings, near, 1.3, campus, LABEL_ROOM);
 }
 
 /** Whether the map has left the campus view: its centre is off screen, or it is zoomed far out. */
@@ -146,7 +158,7 @@ export function fitWords(count: number): string {
 /** The view for one warning chosen under the map: its rings only (null if it has ended). */
 export function focusRegion(lines: { thread_id: string; polygons: number[][][] }[], id: string, campus: Point): MapRegion | null {
   const line = lines.find((l) => l.thread_id === id);
-  return line ? fitRegion(line.polygons, [], 1.3, campus) : null;
+  return line ? fitRegion(line.polygons, [], 1.3, campus, LABEL_ROOM) : null;
 }
 
 export function focusWords(title: string): string {
