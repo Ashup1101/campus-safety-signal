@@ -50,6 +50,21 @@ export function reportedAreasOnly(busy: BusyNow | null): ReportedPlace[] {
   return (busy?.reported ?? []).filter((p) => p.kind === "area" && !busyAreas.has(p.id));
 }
 
+export const MAX_MAP_LABELS = 6;
+
+/** Which areas get a name label on the map, at most MAX_MAP_LABELS so labels never pile up: Very
+ *  busy first, then Busy, then places only students say are crowded, each in the server's order.
+ *  Only labels are capped: every place keeps its outline and is named in busySummary. */
+export function labelCap(busy: BusyNow | null, max = MAX_MAP_LABELS): Set<string> {
+  const areas = busy?.areas ?? [];
+  const order = [
+    ...areas.filter((a) => a.level === "very_busy"),
+    ...areas.filter((a) => a.level === "busy"),
+    ...reportedAreasOnly(busy),
+  ];
+  return new Set(order.slice(0, Math.max(0, max)).map((p) => p.id));
+}
+
 const M_PER_DEGREE_LAT = 111_320;
 
 /** Where an area's label sits: the top middle of the shape, drawn just above it (MAP_LABEL_ABOVE),
