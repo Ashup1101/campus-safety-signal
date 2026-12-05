@@ -135,3 +135,21 @@ def test_a_cancel_names_the_warning_it_ends_and_bad_weather_fields_are_layout_er
     ):
         with pytest.raises(common.LayoutError):
             cap.parse(bad)
+
+
+def test_the_made_up_off_campus_warning_lies_outside_the_campus_view() -> None:
+    """v27 Task 9: the rehearsal's second replay sits south-east of campus, wholly outside the
+    map's campus view and inside the service area, so the app's Weather fit has to move the map."""
+    from campus_safety.official import campus
+
+    look = campus.load(Path(__file__).parents[1] / "configs" / "campus.yaml").map
+    (south, west), (north, east) = look.view
+    (s_south, s_west), (s_north, s_east) = look.service_area
+    item = cap.parse((FIXTURES / "ipaws" / "cap_tornado_off_campus.xml").read_bytes())
+    assert item is not None and item.event == "Tornado Warning"
+    assert "made-up" in item.external_id and "Made-up" in (item.headline or "")
+    points = [point for ring in item.polygons for point in ring]
+    assert points
+    assert all(not (south <= lat <= north and west <= lon <= east) for lat, lon in points)
+    assert all(s_south <= lat <= s_north and s_west <= lon <= s_east for lat, lon in points)
+    assert all(lat < south and lon > -86.5164 for lat, lon in points)  # south-east of campus

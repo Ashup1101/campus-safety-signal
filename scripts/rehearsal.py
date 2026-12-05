@@ -4,7 +4,9 @@ A temporary demo server (SQLite, fake push, no live feeds) plays the demo's main
 real socket and prints one pass/fail line per beat:
 drill -> the student and parent both get it -> the student's phone says it was shown -> "I'm safe"
 reaches the parent -> "Are you OK?" round trip -> all-clear closes the card -> a real-shaped NWS
-weather replay arrives as a weather warning, its update joins the card, and it closes Expired ->
+weather replay arrives as a weather warning, its update joins the card, and it closes Expired -> a
+made-up warning south-east of campus arrives with its area off the campus view (the app's map must
+move to it) and the console lists it ->
 5 test students say Kirkwood is crowded and it shows -> IUPD switches reports off and it goes.
 Run: make demo-rehearsal. Exit 1 if any beat fails. Made-up test accounts only.
 """
@@ -20,12 +22,13 @@ from starlette.testclient import WebSocketTestSession
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "apps" / "server"))
 
-from campus_safety.official import weather_archive
+from campus_safety.official import campus, weather_archive
 from demo_server.app import create_app
 from demo_server.seed import Settings
 
 FIXTURES = Path(__file__).resolve().parents[1] / "tests" / "fixtures" / "official" / "ipaws"
 WEATHER_ID = "nws-rehearsal"
+OFF_CAMPUS_ID = "nws-rehearsal-off-campus"  # v27: made up, test-only, south-east of campus
 
 
 def _weather_replay(root: Path) -> None:
@@ -34,7 +37,22 @@ def _weather_replay(root: Path) -> None:
         (FIXTURES / name).read_text() for name in ("cap_tornado.xml", "cap_tornado_update.xml")
     )
     replay = weather_archive.WeatherReplay(WEATHER_ID, "Rehearsal NWS warning", "made up", steps)
-    weather_archive.write([replay], root / "weather_replays.yaml")
+    off_campus = weather_archive.WeatherReplay(
+        OFF_CAMPUS_ID,
+        "Rehearsal NWS warning off campus",
+        "made up, test-only",
+        ((FIXTURES / "cap_tornado_off_campus.xml").read_text(),),
+    )
+    weather_archive.write([replay, off_campus], root / "weather_replays.yaml")
+
+
+def _off_view(rings: list[list[list[float]]], view: tuple[tuple[float, float], ...]) -> bool:
+    """Every point of the warning's area lies outside the map's campus view box."""
+    (south, west), (north, east) = view
+    points = [point for ring in rings for point in ring]
+    return bool(points) and all(
+        not (south <= lat <= north and west <= lon <= east) for lat, lon in points
+    )
 
 
 def _until(ws: WebSocketTestSession, kind: str, limit: int = 30) -> dict[str, Any]:
@@ -109,6 +127,21 @@ def rehearse(root: Path) -> list[tuple[str, bool]]:
                 (
                     "Weather card closes Expired",
                     ended["status"] == "Expired" and bool(ended["closed"]),
+                )
+            )
+            client.post(f"/api/replays/{OFF_CAMPUS_ID}", headers=console)
+            far = _until(sam, "alert")["alert"]
+            listed = client.get("/api/console/weather", headers=console).json()["warnings"]
+            view = campus.load(settings.campus_config).map.view
+            beats.append(
+                (
+                    "Off-campus warning arrives with its area off the campus view",
+                    far.get("event") == "Tornado Warning"
+                    and _off_view(far.get("polygons") or [], view)
+                    and any(
+                        w["thread_id"] == far["thread_id"] and _off_view(w["polygons"], view)
+                        for w in listed
+                    ),
                 )
             )
             client.post(
