@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<alert xmlns="urn:oasis:names:tc:emergency:cap:1.2">
+  <identifier>urn:oid:2.49.0.1.840.0.made-up-tornado-off-campus-1</identifier>
+  <sender>w-nws.webmaster@example.test</sender>
+  <sent>2026-04-02T16:05:00-04:00</sent>
+  <status>Actual</status>
+  <msgType>Alert</msgType>
+  <scope>Public</scope>
+  <info>
+    <language>en-US</language>
+    <category>Met</category>
+    <event>Tornado Warning</event>
+    <urgency>Immediate</urgency>
+    <severity>Extreme</severity>
+    <certainty>Observed</certainty>
+    <eventCode><valueName>SAME</valueName><value>TOR</value></eventCode>
+    <expires>2026-04-02T16:45:00-04:00</expires>
+    <senderName>NWS Indianapolis IN</senderName>
+    <headline>Made-up Tornado Warning south-east of campus until 4:45 PM EDT</headline>
+    <description>Made-up warning text for tests and the rehearsal only: a tornado was observed near a made-up place south-east of campus. Test-only, not a real warning.</description>
+    <instruction>Take shelter now in a basement or an interior room on the lowest floor.</instruction>
+    <area>
+      <areaDesc>Monroe, IN</areaDesc>
+      <polygon>39.10,-86.44 39.09,-86.36 39.03,-86.37 39.04,-86.46 39.10,-86.44</polygon>
+      <geocode><valueName>SAME</valueName><value>018105</value></geocode>
+    </area>
+  </info>
+</alert>
